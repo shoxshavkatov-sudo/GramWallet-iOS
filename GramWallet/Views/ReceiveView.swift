@@ -27,10 +27,8 @@ struct ReceiveView: View {
                     HStack(spacing: 10) {
                         Image("gllit_symbol")
                             .resizable()
-                            .renderingMode(.template)
                             .scaledToFit()
                             .frame(width: 24, height: 24)
-                            .foregroundStyle(.primary)
                         Text(viewModel.activeWalletName)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)

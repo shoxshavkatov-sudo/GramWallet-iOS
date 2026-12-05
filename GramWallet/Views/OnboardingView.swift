@@ -14,10 +14,8 @@ struct OnboardingView: View {
 
             Image("gllit_symbol")
                 .resizable()
-                .renderingMode(.template)
                 .scaledToFit()
                 .frame(width: 88, height: 88)
-                .foregroundStyle(.primary)
 
             VStack(spacing: 8) {
                 Text("GLLIT WALLET")

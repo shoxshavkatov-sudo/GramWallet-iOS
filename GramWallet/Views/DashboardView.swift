@@ -107,13 +107,13 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Tab 0: Wallet (Light White Theme + Static Card + Live Prices)
+    // MARK: - Tab 0: Wallet (ScrollView for tight spacing & zero card clipping)
     private var walletTab: some View {
         NavigationStack {
-            List {
-                // Header with GLLIT logo (tap for sparkle burst!) + Theme toggle + Key button
-                Section {
-                    HStack(spacing: 12) {
+            ScrollView {
+                VStack(spacing: 14) {
+                    // Header with transparent SVG GLLIT logo + Theme toggle (no key button)
+                    HStack(spacing: 10) {
                         Button {
                             sparkleTrigger += 1
                             if hapticsEnabled {
@@ -123,10 +123,8 @@ struct DashboardView: View {
                             ZStack {
                                 Image("gllit_symbol")
                                     .resizable()
-                                    .renderingMode(.template)
                                     .scaledToFit()
-                                    .frame(width: 30, height: 30)
-                                    .foregroundStyle(.primary)
+                                    .frame(width: 32, height: 32)
                                 SparkleBurstView(trigger: sparkleTrigger)
                             }
                         }
@@ -138,35 +136,20 @@ struct DashboardView: View {
 
                         Spacer()
 
-                        Button {
+                        StretchyGlassCircleButton(
+                            icon: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill",
+                            size: 40,
+                            iconSize: 16
+                        ) {
                             withAnimation(.easeInOut(duration: 0.25)) {
                                 let isCurrentlyDark = appThemeRaw == AppTheme.dark.rawValue
                                 appThemeRaw = isCurrentlyDark ? AppTheme.light.rawValue : AppTheme.dark.rawValue
                             }
-                        } label: {
-                            Image(systemName: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 38, height: 38)
                         }
-                        .buttonStyle(LiquidGlassCircleButtonStyle())
-
-                        Button {
-                            showSeed = true
-                        } label: {
-                            Image(systemName: "key.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 38, height: 38)
-                        }
-                        .buttonStyle(LiquidGlassCircleButtonStyle())
                     }
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    .listRowBackground(Color.clear)
-                }
+                    .padding(.top, 4)
 
-                // 3D Flippable Black Card (matching reference video)
-                Section {
+                    // Bounded 3D Front-Only Black Card
                     FlippingBlackWalletCard(
                         walletName: viewModel.activeWalletName,
                         heroBalance: formattedHeroBalance,
@@ -184,98 +167,104 @@ struct DashboardView: View {
                             }
                         }
                     )
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 6, trailing: 0))
-                    .listRowBackground(Color.clear)
-                }
 
-                // Clear Transparent Glass Circular Action Buttons
-                Section {
-                    HStack(spacing: 0) {
-                        Spacer()
+                    // Stretchy iOS 27 Glass Action Buttons
+                    HStack(spacing: 28) {
                         appleActionButton(title: "Отправить", icon: "arrow.up") {
                             showSend = true
                         }
-                        Spacer()
                         appleActionButton(title: "Получить", icon: "arrow.down") {
                             showReceive = true
                         }
-                        Spacer()
                         appleActionButton(title: "QR-код", icon: "qrcode") {
                             showReceive = true
                         }
-                        Spacer()
                     }
-                    .padding(.vertical, 6)
-                    .listRowBackground(Color.clear)
-                }
+                    .padding(.vertical, 2)
 
-                if let banner = viewModel.statusBanner {
-                    Section {
+                    if let banner = viewModel.statusBanner {
                         Text(banner)
                             .font(.footnote)
                             .foregroundStyle(.green)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(rowBg)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                }
 
-                if let error = viewModel.errorMessage {
-                    Section {
+                    if let error = viewModel.errorMessage {
                         Text(error)
                             .font(.footnote)
                             .foregroundStyle(.red)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(rowBg)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                }
 
-                // Real TON Assets with Live Streaming Prices & 24h Change
-                Section {
-                    assetRow(
-                        imageName: "ton_logo",
-                        name: "Toncoin",
-                        symbol: "TON",
-                        amount: viewModel.overview?.tonBalance ?? 0,
-                        decimals: 4,
-                        rate: viewModel.overview?.tonRate ?? AssetRate()
-                    )
-                    assetRow(
-                        imageName: "gram_logo",
-                        name: "Gram",
-                        symbol: "GRAM",
-                        amount: viewModel.overview?.gramBalance ?? 0,
-                        decimals: 2,
-                        rate: viewModel.overview?.gramRate ?? AssetRate()
-                    )
-                    assetRow(
-                        imageName: "usdt_logo",
-                        name: "Tether USD",
-                        symbol: "USDT",
-                        amount: viewModel.overview?.usdtBalance ?? 0,
-                        decimals: 2,
-                        rate: viewModel.overview?.usdtRate ?? AssetRate(usdPrice: 1.0)
-                    )
-                    assetRow(
-                        imageName: "not_logo",
-                        name: "Notcoin",
-                        symbol: "NOT",
-                        amount: viewModel.overview?.notBalance ?? 0,
-                        decimals: 2,
-                        rate: viewModel.overview?.notRate ?? AssetRate()
-                    )
-                } header: {
-                    HStack {
-                        Text("Активы")
-                        Spacer()
-                        HStack(spacing: 4) {
-                            Circle().fill(Color.green).frame(width: 6, height: 6)
-                            Text("LIVE")
-                                .font(.caption2.weight(.semibold))
+                    // Real TON Assets with Live Streaming Prices & 24h Change
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Активы")
+                                .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.secondary)
+                                .textCase(.uppercase)
+                            Spacer()
+                            HStack(spacing: 4) {
+                                Circle().fill(Color.green).frame(width: 6, height: 6)
+                                Text("LIVE")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
+                        .padding(.horizontal, 4)
+
+                        VStack(spacing: 0) {
+                            assetRow(
+                                imageName: "ton_logo",
+                                name: "Toncoin",
+                                symbol: "TON",
+                                amount: viewModel.overview?.tonBalance ?? 0,
+                                decimals: 4,
+                                rate: viewModel.overview?.tonRate ?? AssetRate()
+                            )
+                            Divider().padding(.leading, 64)
+                            assetRow(
+                                imageName: "gram_logo",
+                                name: "Gram",
+                                symbol: "GRAM",
+                                amount: viewModel.overview?.gramBalance ?? 0,
+                                decimals: 2,
+                                rate: viewModel.overview?.gramRate ?? AssetRate()
+                            )
+                            Divider().padding(.leading, 64)
+                            assetRow(
+                                imageName: "usdt_logo",
+                                name: "Tether USD",
+                                symbol: "USDT",
+                                amount: viewModel.overview?.usdtBalance ?? 0,
+                                decimals: 2,
+                                rate: viewModel.overview?.usdtRate ?? AssetRate(usdPrice: 1.0)
+                            )
+                            Divider().padding(.leading, 64)
+                            assetRow(
+                                imageName: "not_logo",
+                                name: "Notcoin",
+                                symbol: "NOT",
+                                amount: viewModel.overview?.notBalance ?? 0,
+                                decimals: 2,
+                                rate: viewModel.overview?.notRate ?? AssetRate()
+                            )
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background(rowBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     }
                 }
-                .listRowBackground(rowBg)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
-            .listStyle(.insetGrouped)
-            .listSectionSpacing(10)
-            .scrollContentBackground(.hidden)
             .background(screenBg.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
@@ -352,10 +341,8 @@ struct DashboardView: View {
                                 .frame(width: 52, height: 52)
                             Image("gllit_symbol")
                                 .resizable()
-                                .renderingMode(.template)
                                 .scaledToFit()
                                 .frame(width: 30, height: 30)
-                                .foregroundStyle(.primary)
                         }
 
                         VStack(alignment: .leading, spacing: 3) {
@@ -597,13 +584,7 @@ struct DashboardView: View {
     // MARK: - Helpers
     private func appleActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
-            Button(action: action) {
-                Image(systemName: icon)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 58, height: 58)
-            }
-            .buttonStyle(LiquidGlassCircleButtonStyle())
+            StretchyGlassCircleButton(icon: icon, size: 58, iconSize: 20, action: action)
 
             Text(title)
                 .font(.caption.weight(.medium))

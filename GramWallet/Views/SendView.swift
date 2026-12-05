@@ -165,10 +165,8 @@ struct SendView: View {
                         VStack(spacing: 18) {
                             Image("gllit_symbol")
                                 .resizable()
-                                .renderingMode(.template)
                                 .scaledToFit()
                                 .frame(width: 64, height: 64)
-                                .foregroundStyle(.primary)
 
                             Text("Отправлено!")
                                 .font(.title2.bold())
