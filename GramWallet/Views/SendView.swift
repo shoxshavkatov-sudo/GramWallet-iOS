@@ -5,6 +5,10 @@ struct SendView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
+    var initialDestination: String = ""
+    var initialAmount: String = ""
+    var initialComment: String = ""
+
     @State private var destination = ""
     @State private var amount = ""
     @State private var comment = ""
@@ -195,6 +199,12 @@ struct SendView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отмена") { dismiss() }
                 }
+            }
+            .onAppear {
+                viewModel.errorMessage = nil
+                if !initialDestination.isEmpty { destination = initialDestination }
+                if !initialAmount.isEmpty { amount = initialAmount }
+                if !initialComment.isEmpty { comment = initialComment }
             }
         }
     }

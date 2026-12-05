@@ -30,6 +30,9 @@ struct GramWalletApp: App {
             ContentView()
                 .environmentObject(viewModel)
                 .preferredColorScheme(selectedScheme)
+                .onOpenURL { url in
+                    viewModel.handleIncomingURL(url)
+                }
         }
     }
 }

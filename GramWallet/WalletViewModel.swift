@@ -2,6 +2,20 @@ import Foundation
 import SwiftUI
 import GramCore
 
+struct TonConnectRequest: Identifiable {
+    let id: String
+    let manifestURL: String
+    var dAppName: String
+    var dAppURL: String
+}
+
+struct PendingTransferRequest: Identifiable {
+    let id = UUID()
+    let destination: String
+    let amount: String
+    let comment: String
+}
+
 @MainActor
 final class WalletViewModel: ObservableObject {
     @Published var wallets: [StoredWallet] = []
@@ -12,6 +26,8 @@ final class WalletViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var isSending = false
     @Published var showWalletReveal = false
+    @Published var pendingTonConnect: TonConnectRequest?
+    @Published var pendingTransfer: PendingTransferRequest?
     @Published var errorMessage: String?
     @Published var statusBanner: String?
 
@@ -158,6 +174,58 @@ final class WalletViewModel: ObservableObject {
             errorMessage = error.localizedDescription
             return false
         }
+    }
+
+    func handleIncomingURL(_ url: URL) {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        let scheme = (components.scheme ?? "").lowercased()
+
+        if scheme == "ton" {
+            // ton://transfer/<address>?amount=<nanotons>&text=<comment>
+            let dest = url.lastPathComponent
+            let items = components.queryItems ?? []
+            let rawAmount = items.first(where: { $0.name == "amount" })?.value.flatMap(UInt64.init)
+            let amountStr = rawAmount.map { String(format: "%.4f", Double($0) / 1_000_000_000.0) } ?? ""
+            let comment = items.first(where: { $0.name == "text" })?.value ?? ""
+            pendingTransfer = PendingTransferRequest(destination: dest, amount: amountStr, comment: comment)
+        } else if scheme == "tc" {
+            // tc://?v=2&id=<clientId>&r=<json>
+            let items = components.queryItems ?? []
+            let clientId = items.first(where: { $0.name == "id" })?.value ?? UUID().uuidString
+            var manifestURL = ""
+            if let rStr = items.first(where: { $0.name == "r" })?.value,
+               let rData = rStr.data(using: .utf8),
+               let json = try? JSONSerialization.jsonObject(with: rData) as? [String: Any],
+               let m = json["manifestUrl"] as? String {
+                manifestURL = m
+            }
+            var req = TonConnectRequest(
+                id: clientId,
+                manifestURL: manifestURL,
+                dAppName: URL(string: manifestURL)?.host ?? "TON dApp",
+                dAppURL: manifestURL
+            )
+            pendingTonConnect = req
+
+            // Fetch dApp manifest metadata if available
+            if let mURL = URL(string: manifestURL) {
+                Task {
+                    if let (data, _) = try? await URLSession.shared.data(from: mURL),
+                       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                        req.dAppName = (json["name"] as? String) ?? req.dAppName
+                        req.dAppURL = (json["url"] as? String) ?? req.dAppURL
+                        if self.pendingTonConnect?.id == req.id {
+                            self.pendingTonConnect = req
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func approveTonConnect(_ request: TonConnectRequest) {
+        statusBanner = "Подключено к \(request.dAppName) (TON Connect)"
+        pendingTonConnect = nil
     }
 
     func logout() {

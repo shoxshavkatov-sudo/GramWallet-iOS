@@ -47,43 +47,42 @@ struct StretchyGlassCircleButton: View {
     var body: some View {
         let isDark = colorScheme == .dark
         ZStack {
-            // `.matte` base
+            // Ultra-transparent `.matte` glass base
             Circle()
-                .fill(isDark ? Color(white: 0.24).opacity(0.62) : Color.white.opacity(0.55))
+                .fill(Color.white.opacity(isPressed ? (isDark ? 0.10 : 0.28) : (isDark ? 0.02 : 0.10)))
                 .background(AppleSystemBlur())
                 .clipShape(Circle())
                 .overlay(
-                    // `.matte::before` specular rim (brighter top/bottom, fading sides)
                     Circle()
                         .strokeBorder(
                             LinearGradient(
                                 stops: [
-                                    .init(color: .white.opacity(isDark ? 0.05 : 0.25), location: 0.0),
-                                    .init(color: .white.opacity(isDark ? 0.28 : 0.95), location: 0.5),
-                                    .init(color: .white.opacity(isDark ? 0.05 : 0.25), location: 1.0)
+                                    .init(color: .white.opacity(isDark ? 0.06 : 0.30), location: 0.0),
+                                    .init(color: .white.opacity(isDark ? 0.32 : 0.95), location: 0.5),
+                                    .init(color: .white.opacity(isDark ? 0.06 : 0.30), location: 1.0)
                                 ],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             ),
-                            lineWidth: 1.0
+                            lineWidth: 0.9
                         )
                 )
-                .shadow(color: .black.opacity(isDark ? 0.45 : 0.08), radius: 12, y: 5)
+                .shadow(color: .black.opacity(isDark ? 0.38 : 0.06), radius: 10, y: 4)
 
             // `.glass > .lens` overlay that pops in on press
             if isPressed {
                 Circle()
-                    .fill(Color.white.opacity(isDark ? 0.12 : 0.32))
+                    .fill(Color.white.opacity(isDark ? 0.08 : 0.20))
                     .overlay(
                         Circle()
-                            .strokeBorder(Color.white.opacity(isDark ? 0.45 : 0.95), lineWidth: 1.2)
+                            .strokeBorder(Color.white.opacity(isDark ? 0.45 : 0.95), lineWidth: 1.1)
                     )
-                    .shadow(color: .white.opacity(0.22), radius: 10)
+                    .shadow(color: .white.opacity(0.18), radius: 8)
                     .transition(.opacity)
             }
 
             Image(systemName: icon)
-                .font(.system(size: iconSize, weight: .semibold))
+                .font(.system(size: iconSize, weight: .semibold, design: .rounded))
                 .foregroundStyle(.primary)
         }
         .frame(width: size, height: size)
@@ -92,6 +91,7 @@ struct StretchyGlassCircleButton: View {
             x: (dragOffset.width * 0.30).clamped(to: -18...18),
             y: (dragOffset.height * 0.30).clamped(to: -18...18)
         )
+        .zIndex(isPressed ? 10 : 0)
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in

@@ -100,6 +100,71 @@ struct DashboardView: View {
                 onReceive: { showReceive = true }
             )
         }
+        .sheet(item: $viewModel.pendingTransfer) { req in
+            SendView(
+                initialDestination: req.destination,
+                initialAmount: req.amount,
+                initialComment: req.comment
+            )
+        }
+        .sheet(item: $viewModel.pendingTonConnect) { req in
+            NavigationStack {
+                VStack(spacing: 22) {
+                    Spacer()
+                    Image("gllit_symbol")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 68, height: 68)
+
+                    VStack(spacing: 6) {
+                        Text("Подключить к \(req.dAppName)?")
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .multilineTextAlignment(.center)
+                        Text(req.dAppURL)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+
+                    VStack(spacing: 6) {
+                        Text("Кошелёк: \(viewModel.activeWalletName)")
+                            .font(.subheadline.weight(.semibold))
+                        Text(shortAddress(viewModel.friendlyAddress))
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
+                    .background(rowBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.horizontal, 24)
+
+                    Spacer()
+
+                    Button {
+                        viewModel.approveTonConnect(req)
+                    } label: {
+                        Text("Подключить кошелёк")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(colorScheme == .dark ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                }
+                .background(screenBg.ignoresSafeArea())
+                .navigationTitle("TON Connect")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Отмена") { viewModel.pendingTonConnect = nil }
+                    }
+                }
+            }
+        }
         .overlay {
             if viewModel.showWalletReveal {
                 WalletRevealOverlay(
@@ -627,7 +692,7 @@ struct DashboardView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
-                    .font(.body.weight(.semibold))
+                    .font(.system(.body, design: .rounded, weight: .semibold))
                     .foregroundStyle(.primary)
 
                 HStack(spacing: 6) {
@@ -658,7 +723,7 @@ struct DashboardView: View {
 
             VStack(alignment: .trailing, spacing: 3) {
                 Text("\(String(format: "%.\(item.decimals)f", item.amount)) \(item.symbol)")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.primary)
                 if item.rate.usdPrice > 0 {
                     Text(String(format: "$%.2f", item.amount * item.rate.usdPrice))
