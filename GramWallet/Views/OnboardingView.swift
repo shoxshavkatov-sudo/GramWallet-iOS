@@ -139,7 +139,7 @@ struct OnboardingView: View {
 
                         Button {
                             Task {
-                                await viewModel.confirmCreatedWallet(words: generatedWords)
+                                await viewModel.addWallet(words: generatedWords)
                                 if viewModel.wallet != nil {
                                     showSeedBackupSheet = false
                                 }

@@ -55,78 +55,87 @@ extension View {
     }
 }
 
-/// Interactive 3D tiltable Liquid Glass Card (Telegram Wallet / iOS 26 style).
+/// Continuously animated + interactive 3D Liquid Glass Card.
 struct LiquidGlass3DCard<Content: View>: View {
     @State private var dragOffset: CGSize = .zero
+    @State private var isDragging = false
     let content: () -> Content
 
     init(@ViewBuilder content: @escaping () -> Content) {
         self.content = content
     }
 
-    private var tiltX: Double {
-        Double(-dragOffset.height / 14).clamped(to: -12...12)
-    }
-
-    private var tiltY: Double {
-        Double(dragOffset.width / 14).clamped(to: -12...12)
-    }
-
     var body: some View {
-        content()
-            .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color(white: 0.14),
-                                    Color(white: 0.06),
-                                    Color(white: 0.03)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let autoTiltX = sin(t * 1.1) * 3.2
+            let autoTiltY = cos(t * 0.85) * 4.5
+            let dragTiltX = Double(-dragOffset.height / 14).clamped(to: -14...14)
+            let dragTiltY = Double(dragOffset.width / 14).clamped(to: -14...14)
+            let totalX = isDragging ? dragTiltX : autoTiltX
+            let totalY = isDragging ? dragTiltY : autoTiltY
 
-                    // Dynamic specular sheen that moves with 3D tilt
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(
-                            RadialGradient(
-                                colors: [
-                                    Color.white.opacity(0.16),
-                                    Color.white.opacity(0.03),
-                                    Color.clear
-                                ],
-                                center: UnitPoint(
-                                    x: 0.5 + (dragOffset.width / 320).clamped(to: -0.35...0.35),
-                                    y: 0.25 + (dragOffset.height / 320).clamped(to: -0.25...0.25)
-                                ),
-                                startRadius: 10,
-                                endRadius: 240
-                            )
-                        )
+            let sheenX = isDragging
+                ? (0.5 + (dragOffset.width / 320).clamped(to: -0.35...0.35))
+                : (0.5 + sin(t * 0.85) * 0.28)
+            let sheenY = isDragging
+                ? (0.28 + (dragOffset.height / 320).clamped(to: -0.25...0.25))
+                : (0.30 + cos(t * 1.1) * 0.18)
 
-                    LiquidGlassRim(cornerRadius: 26)
+            content()
+                .background {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color(white: 0.14),
+                                        Color(white: 0.06),
+                                        Color(white: 0.025)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+
+                        // Animated holographic specular sheen
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        Color.white.opacity(0.19),
+                                        Color.white.opacity(0.04),
+                                        Color.clear
+                                    ],
+                                    center: UnitPoint(x: sheenX, y: sheenY),
+                                    startRadius: 8,
+                                    endRadius: 250
+                                )
+                            )
+
+                        LiquidGlassRim(cornerRadius: 26)
+                    }
+                    .shadow(color: .white.opacity(0.06), radius: 16, y: -2)
+                    .shadow(color: .black.opacity(0.85), radius: 24, y: 12)
                 }
-                .shadow(color: .white.opacity(0.05), radius: 16, y: -2)
-                .shadow(color: .black.opacity(0.8), radius: 24, y: 12)
-            }
-            .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.65)
-            .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.65)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.72)) {
-                            dragOffset = value.translation
+                .rotation3DEffect(.degrees(totalX), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
+                .rotation3DEffect(.degrees(totalY), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            isDragging = true
+                            withAnimation(.interactiveSpring(response: 0.2, dampingFraction: 0.7)) {
+                                dragOffset = value.translation
+                            }
                         }
-                    }
-                    .onEnded { _ in
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) {
-                            dragOffset = .zero
+                        .onEnded { _ in
+                            isDragging = false
+                            withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) {
+                                dragOffset = .zero
+                            }
                         }
-                    }
-            )
+                )
+        }
     }
 }
 
@@ -191,11 +200,12 @@ struct LiquidGlassCircleButtonStyle: ButtonStyle {
     }
 }
 
-/// Floating Liquid Glass Tab Bar with sliding & stretching droplet lens (from tabbar.html).
+/// Floating Liquid Glass Tab Bar with drag-to-scrub physics & droplet lens (ported from tabbar.html).
 struct LiquidGlassTabBar: View {
     @Binding var selectedTab: Int
-    @Namespace private var lensNamespace
-    @State private var isStretching = false
+    @State private var dragFraction: CGFloat? = nil
+    @State private var isPressing = false
+    @State private var stretchX: CGFloat = 1.0
 
     private let tabs: [(title: String, icon: String)] = [
         ("Кошелёк", "wallet.pass.fill"),
@@ -204,79 +214,121 @@ struct LiquidGlassTabBar: View {
     ]
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<tabs.count, id: \.self) { index in
-                let isSelected = selectedTab == index
-                Button {
-                    guard selectedTab != index else { return }
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.64)) {
-                        isStretching = true
-                        selectedTab = index
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
-                            isStretching = false
+        GeometryReader { geo in
+            let innerWidth = max(1, geo.size.width - 12)
+            let tabWidth = innerWidth / CGFloat(tabs.count)
+            let currentPos = dragFraction ?? CGFloat(selectedTab)
+            let clampedPos = min(max(currentPos, 0), CGFloat(tabs.count - 1))
+            let dropletWidth = tabWidth - 4
+
+            ZStack(alignment: .leading) {
+                // Sliding & stretching liquid glass droplet (.thumb / .lens)
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(isPressing ? 0.26 : 0.19),
+                                Color.white.opacity(0.08)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.58), .white.opacity(0.10)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 1.1
+                            )
+                    )
+                    .shadow(color: .white.opacity(isPressing ? 0.22 : 0.10), radius: isPressing ? 14 : 8)
+                    .frame(width: dropletWidth, height: 54)
+                    .scaleEffect(x: isPressing ? 1.08 * stretchX : stretchX, y: isPressing ? 1.10 : 1.0)
+                    .offset(x: 6 + clampedPos * tabWidth + 2)
+
+                // Tab icons & labels
+                HStack(spacing: 0) {
+                    ForEach(0..<tabs.count, id: \.self) { index in
+                        let isSelected = Int(clampedPos.rounded()) == index
+                        VStack(spacing: 3) {
+                            Image(systemName: tabs[index].icon)
+                                .font(.system(size: 18, weight: .semibold))
+                            Text(tabs[index].title)
+                                .font(.system(size: 11, weight: .semibold))
                         }
-                    }
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: tabs[index].icon)
-                            .font(.system(size: 18, weight: .semibold))
-                        Text(tabs[index].title)
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundStyle(isSelected ? .white : Color.white.opacity(0.50))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background {
-                        if isSelected {
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color.white.opacity(0.22), Color.white.opacity(0.09)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(
-                                            LinearGradient(
-                                                colors: [.white.opacity(0.55), .white.opacity(0.10)],
-                                                startPoint: .top,
-                                                endPoint: .bottom
-                                            ),
-                                            lineWidth: 1.1
-                                        )
-                                )
-                                .shadow(color: .white.opacity(0.14), radius: 10, y: 0)
-                                .scaleEffect(x: isStretching ? 1.12 : 1.0, y: isStretching ? 0.94 : 1.0)
-                                .matchedGeometryEffect(id: "liquidLens", in: lensNamespace)
+                        .foregroundStyle(isSelected ? Color(red: 0.227, green: 0.545, blue: 0.969) : Color.white.opacity(0.65))
+                        .frame(width: tabWidth, height: 54)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            triggerTabSwitch(to: index)
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 6)
             }
+            .frame(height: 66)
+            .background {
+                Capsule()
+                    .fill(.ultraThinMaterial)
+                    .overlay(Capsule().fill(Color(white: 0.14).opacity(0.55)))
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.28), .white.opacity(0.05)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 1
+                            )
+                    )
+                    .shadow(color: .black.opacity(0.85), radius: 24, y: 12)
+            }
+            .gesture(
+                DragGesture(minimumDistance: 6)
+                    .onChanged { value in
+                        if !isPressing {
+                            withAnimation(.spring(response: 0.2, dampingFraction: 0.65)) {
+                                isPressing = true
+                            }
+                        }
+                        let raw = (value.location.x - 6 - tabWidth / 2) / tabWidth
+                        let clamped = min(max(raw, -0.15), CGFloat(tabs.count - 1) + 0.15)
+                        let vel = abs(value.velocity.width)
+                        stretchX = min(1.24, 1.0 + vel / 3200.0)
+                        dragFraction = clamped
+                    }
+                    .onEnded { value in
+                        let raw = (value.location.x - 6 - tabWidth / 2) / tabWidth
+                        let target = Int(min(max(raw.rounded(), 0), CGFloat(tabs.count - 1)))
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.62)) {
+                            isPressing = false
+                            stretchX = 1.0
+                            dragFraction = nil
+                            selectedTab = target
+                        }
+                    }
+            )
         }
-        .padding(6)
-        .background {
-            Capsule()
-                .fill(.ultraThinMaterial)
-                .overlay(Capsule().fill(Color.black.opacity(0.45)))
-                .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [.white.opacity(0.28), .white.opacity(0.06)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 1
-                        )
-                )
-                .shadow(color: .black.opacity(0.82), radius: 24, y: 12)
-        }
+        .frame(height: 66)
         .padding(.horizontal, 20)
         .padding(.bottom, 6)
+    }
+
+    private func triggerTabSwitch(to index: Int) {
+        guard selectedTab != index else { return }
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.65)) {
+            stretchX = 1.18
+            selectedTab = index
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.68)) {
+                stretchX = 1.0
+            }
+        }
     }
 }

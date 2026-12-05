@@ -7,6 +7,10 @@ struct DashboardView: View {
     @State private var showSend = false
     @State private var showReceive = false
     @State private var showSeed = false
+    @State private var showAddSeedBackup = false
+    @State private var showImportWallet = false
+    @State private var newWalletWords: [String] = []
+    @State private var importSeedText = ""
     @State private var copiedAddress = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
@@ -44,16 +48,20 @@ struct DashboardView: View {
         .sheet(isPresented: $showSeed) {
             SeedPhraseView()
         }
+        .sheet(isPresented: $showAddSeedBackup) {
+            addWalletSeedSheet
+        }
+        .sheet(isPresented: $showImportWallet) {
+            importWalletSheet
+        }
     }
 
     // MARK: - Tab 0: Wallet
     private var walletTab: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
-                    networkBadge
-
-                    // Interactive 3D Tiltable Card (Telegram Wallet / Liquid Glass style)
+                VStack(spacing: 22) {
+                    // Animated Interactive 3D Card (no green label above)
                     LiquidGlass3DCard {
                         VStack(alignment: .leading, spacing: 18) {
                             HStack {
@@ -63,7 +71,7 @@ struct DashboardView: View {
                                         .scaledToFit()
                                         .frame(width: 28, height: 28)
                                         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                    Text("GLLIT WALLET")
+                                    Text(viewModel.activeWalletName.uppercased())
                                         .font(.caption.weight(.bold))
                                         .tracking(1.1)
                                         .foregroundStyle(Color.white.opacity(0.85))
@@ -117,8 +125,8 @@ struct DashboardView: View {
                         .padding(20)
                     }
 
-                    // Circular Liquid Glass Action Buttons
-                    HStack(spacing: 22) {
+                    // 3 Liquid Glass Action Buttons (no Refresh button)
+                    HStack(spacing: 28) {
                         glassActionButton(title: "Отправить", icon: "arrow.up") {
                             showSend = true
                         }
@@ -127,9 +135,6 @@ struct DashboardView: View {
                         }
                         glassActionButton(title: "QR-код", icon: "qrcode") {
                             showReceive = true
-                        }
-                        glassActionButton(title: "Обновить", icon: "arrow.clockwise") {
-                            Task { await viewModel.refresh() }
                         }
                     }
                     .padding(.vertical, 4)
@@ -182,7 +187,7 @@ struct DashboardView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 10)
+                .padding(.top, 14)
                 .padding(.bottom, 96)
             }
             .background(Color.black.ignoresSafeArea())
@@ -298,11 +303,10 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Tab 2: Settings (iPhone Settings style)
+    // MARK: - Tab 2: Settings (iPhone Settings style + Multi-Wallet)
     private var settingsTab: some View {
         NavigationStack {
             List {
-                // Header Profile Cell (like Apple ID in iPhone Settings)
                 Section {
                     HStack(spacing: 14) {
                         Image("gllit_logo")
@@ -313,7 +317,7 @@ struct DashboardView: View {
                             .overlay(LiquidGlassRim(cornerRadius: 14))
 
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("GLLIT WALLET")
+                            Text(viewModel.activeWalletName)
                                 .font(.headline.weight(.semibold))
                                 .foregroundStyle(.white)
                             Text(shortAddress(viewModel.friendlyAddress))
@@ -334,13 +338,53 @@ struct DashboardView: View {
                 }
                 .listRowBackground(Color(white: 0.11))
 
+                // Multi-Wallet Management
+                Section("Мои кошельки") {
+                    ForEach(viewModel.wallets) { item in
+                        Button {
+                            Task { await viewModel.switchWallet(to: item) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                iosIconBadge(icon: "wallet.pass.fill", color: item.id == viewModel.activeWalletId ? .blue : .gray)
+                                Text(item.name)
+                                    .foregroundStyle(.white)
+                                Spacer()
+                                if item.id == viewModel.activeWalletId {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(.blue)
+                                }
+                            }
+                        }
+                    }
+
+                    Button {
+                        if let words = viewModel.generatePendingMnemonic() {
+                            newWalletWords = words
+                            showAddSeedBackup = true
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "plus", color: .green)
+                            Text("Создать ещё кошелёк")
+                                .foregroundStyle(.white)
+                        }
+                    }
+
+                    Button {
+                        importSeedText = ""
+                        showImportWallet = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "square.and.arrow.down.fill", color: .teal)
+                            Text("Импортировать кошелёк")
+                                .foregroundStyle(.white)
+                        }
+                    }
+                }
+                .listRowBackground(Color(white: 0.11))
+
                 Section("Блокчейн и сеть") {
-                    iosSettingsRow(
-                        icon: "globe",
-                        color: .green,
-                        title: "Сеть",
-                        detail: "TON Mainnet"
-                    )
+                    iosSettingsRow(icon: "globe", color: .green, title: "Сеть", detail: "TON Mainnet")
                     iosSettingsRow(
                         icon: "antenna.radiowaves.left.and.right",
                         color: .blue,
@@ -348,12 +392,7 @@ struct DashboardView: View {
                         detail: viewModel.overview?.masterchainSeqno.map { "#\($0)" }
                             ?? (viewModel.overview?.isConnected == true ? "Онлайн" : "...")
                     )
-                    iosSettingsRow(
-                        icon: "cpu",
-                        color: .indigo,
-                        title: "Смарт-контракт",
-                        detail: "Wallet v4R2"
-                    )
+                    iosSettingsRow(icon: "cpu", color: .indigo, title: "Смарт-контракт", detail: "Wallet v4R2")
                 }
                 .listRowBackground(Color(white: 0.11))
 
@@ -389,7 +428,7 @@ struct DashboardView: View {
                     } label: {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "rectangle.portrait.and.arrow.right", color: .red)
-                            Text("Выйти из кошелька")
+                            Text("Выйти из всех кошельков")
                                 .foregroundStyle(.red)
                         }
                     }
@@ -406,37 +445,122 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Helpers
-    private var networkBadge: some View {
-        HStack(spacing: 6) {
-            if viewModel.isLoading {
-                ProgressView().scaleEffect(0.65).tint(.white)
-                Text("Синхронизация с TON Mainnet...")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white)
-            } else if viewModel.overview?.isConnected == true {
-                Circle().fill(Color.green).frame(width: 7, height: 7)
-                if let seq = viewModel.overview?.masterchainSeqno {
-                    Text("TON Mainnet · Блок #\(seq)")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.green)
-                } else {
-                    Text("TON Mainnet · Подключено")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.green)
+    // MARK: - Add / Import Wallet Sheets
+    private var addWalletSeedSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    Text("Запишите 24 слова для нового кошелька:")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.white.opacity(0.65))
+
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        ForEach(Array(newWalletWords.enumerated()), id: \.offset) { index, word in
+                            HStack(spacing: 6) {
+                                Text("\(index + 1).")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(Color.white.opacity(0.45))
+                                    .frame(width: 24, alignment: .trailing)
+                                Text(word)
+                                    .font(.subheadline.monospaced())
+                                    .foregroundStyle(.white)
+                                Spacer()
+                            }
+                            .padding(.vertical, 8)
+                            .padding(.horizontal, 10)
+                            .liquidGlassCard(cornerRadius: 12)
+                        }
+                    }
+
+                    Button {
+                        UIPasteboard.general.string = newWalletWords.joined(separator: " ")
+                    } label: {
+                        Label("Скопировать 24 слова", systemImage: "doc.on.doc")
+                            .fontWeight(.semibold)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
+
+                    Button {
+                        Task {
+                            await viewModel.addWallet(words: newWalletWords)
+                            showAddSeedBackup = false
+                            selectedTab = 0
+                        }
+                    } label: {
+                        Text("Создать и переключиться")
+                            .fontWeight(.semibold)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                            .foregroundStyle(.black)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
                 }
-            } else {
-                Circle().fill(Color.orange).frame(width: 7, height: 7)
-                Text("Нет связи с TON Mainnet")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.orange)
+                .padding()
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Новый кошелёк")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Отмена") { showAddSeedBackup = false }
+                        .foregroundStyle(.white)
+                }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .liquidGlassCard(cornerRadius: 999)
+        .preferredColorScheme(.dark)
     }
 
+    private var importWalletSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Введите 24 слова сид-фразы через пробел:")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.white.opacity(0.6))
+
+                TextEditor(text: $importSeedText)
+                    .font(.system(.body, design: .monospaced))
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .scrollContentBackground(.hidden)
+                    .padding(12)
+                    .frame(height: 160)
+                    .liquidGlassCard(cornerRadius: 16)
+
+                Button {
+                    Task {
+                        await viewModel.importWallet(phrase: importSeedText)
+                        showImportWallet = false
+                        selectedTab = 0
+                    }
+                } label: {
+                    Text("Добавить кошелёк")
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .foregroundStyle(.black)
+                }
+                .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+
+                Spacer()
+            }
+            .padding()
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Импорт кошелька")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Отмена") { showImportWallet = false }
+                        .foregroundStyle(.white)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    // MARK: - Helpers
     private func glassActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
             Button(action: action) {

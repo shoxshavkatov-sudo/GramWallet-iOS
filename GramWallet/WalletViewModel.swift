@@ -4,6 +4,8 @@ import GramCore
 
 @MainActor
 final class WalletViewModel: ObservableObject {
+    @Published var wallets: [StoredWallet] = []
+    @Published var activeWalletId: UUID?
     @Published var wallet: WalletV4R2?
     @Published var mnemonic: [String] = []
     @Published var overview: WalletOverview?
@@ -15,9 +17,18 @@ final class WalletViewModel: ObservableObject {
     private let client = TonMainnetClient()
 
     init() {
-        if let saved = KeychainStorage.loadMnemonic() {
-            Task { await restore(words: saved, saveToKeychain: false) }
+        let saved = KeychainStorage.loadWallets()
+        self.wallets = saved
+        if let first = saved.first {
+            let targetId = KeychainStorage.loadActiveWalletId() ?? first.id
+            let active = saved.first(where: { $0.id == targetId }) ?? first
+            self.activeWalletId = active.id
+            Task { await restoreActive(stored: active) }
         }
+    }
+
+    var activeWalletName: String {
+        wallets.first(where: { $0.id == activeWalletId })?.name ?? "GLLIT WALLET"
     }
 
     var friendlyAddress: String {
@@ -26,18 +37,6 @@ final class WalletViewModel: ObservableObject {
 
     var bounceableAddress: String {
         wallet?.address.toString(bounceable: true) ?? ""
-    }
-
-    func createNewWallet() async {
-        isLoading = true
-        errorMessage = nil
-        do {
-            let words = try TonMnemonic.generate()
-            try await activate(words: words, saveToKeychain: true)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        isLoading = false
     }
 
     func generatePendingMnemonic() -> [String]? {
@@ -50,42 +49,50 @@ final class WalletViewModel: ObservableObject {
         }
     }
 
-    func confirmCreatedWallet(words: [String]) async {
+    func addWallet(words: [String], customName: String? = nil) async {
         isLoading = true
         errorMessage = nil
-        await restore(words: words, saveToKeychain: true)
+        do {
+            let valid = try TonMnemonic.validate(words: words)
+            let name = customName ?? (wallets.isEmpty ? "Основной кошелёк" : "Кошелёк \(wallets.count + 1)")
+            let entry = StoredWallet(id: UUID(), name: name, words: valid)
+            wallets.append(entry)
+            try KeychainStorage.saveWallets(wallets)
+            try KeychainStorage.saveActiveWalletId(entry.id)
+            activeWalletId = entry.id
+            await restoreActive(stored: entry)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
         isLoading = false
     }
 
-    func importWallet(phrase: String) async {
-        isLoading = true
-        errorMessage = nil
+    func importWallet(phrase: String, customName: String? = nil) async {
         let words = phrase
             .lowercased()
             .components(separatedBy: .whitespacesAndNewlines)
             .filter { !$0.isEmpty }
-        await restore(words: words, saveToKeychain: true)
-        isLoading = false
+        await addWallet(words: words, customName: customName)
     }
 
-    private func restore(words: [String], saveToKeychain: Bool) async {
+    func switchWallet(to stored: StoredWallet) async {
+        guard stored.id != activeWalletId else { return }
+        activeWalletId = stored.id
+        try? KeychainStorage.saveActiveWalletId(stored.id)
+        overview = nil
+        await restoreActive(stored: stored)
+    }
+
+    private func restoreActive(stored: StoredWallet) async {
         do {
-            let valid = try TonMnemonic.validate(words: words)
-            try await activate(words: valid, saveToKeychain: saveToKeychain)
+            let key = try TonMnemonic.derivePrivateKey(from: stored.words)
+            let v4 = try WalletV4R2(privateKey: key)
+            self.mnemonic = stored.words
+            self.wallet = v4
+            await refresh()
         } catch {
-            errorMessage = error.localizedDescription
+            self.errorMessage = error.localizedDescription
         }
-    }
-
-    private func activate(words: [String], saveToKeychain: Bool) async throws {
-        let key = try TonMnemonic.derivePrivateKey(from: words)
-        let v4 = try WalletV4R2(privateKey: key)
-        if saveToKeychain {
-            try KeychainStorage.saveMnemonic(words)
-        }
-        self.mnemonic = words
-        self.wallet = v4
-        await refresh()
     }
 
     func refresh() async {
@@ -134,7 +141,9 @@ final class WalletViewModel: ObservableObject {
     }
 
     func logout() {
-        KeychainStorage.deleteMnemonic()
+        KeychainStorage.deleteAll()
+        wallets = []
+        activeWalletId = nil
         wallet = nil
         mnemonic = []
         overview = nil
