@@ -46,19 +46,9 @@ struct DashboardView: View {
                 .unionTab(AppTab.settings)
         } item: { tab, isSelected in
             VStack(spacing: 3) {
-                if tab == .wallet {
-                    Image("gllit_logo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 22, height: 22)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .opacity(isSelected ? 1.0 : 0.55)
-                        .scaleEffect(isSelected ? 1.06 : 1.0)
-                } else {
-                    Image(systemName: tab.icon)
-                        .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
-                        .scaleEffect(isSelected ? 1.06 : 1.0)
-                }
+                Image(systemName: tab.icon)
+                    .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+                    .scaleEffect(isSelected ? 1.06 : 1.0)
                 Text(tab.title)
                     .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
             }

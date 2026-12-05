@@ -88,7 +88,7 @@ struct AppleFloatingTabBar: View {
     }
 }
 
-/// Adaptive iOS 26-style glass pill button (inspired by adaptive_platform_ui: spring + haptic + glass).
+/// Adaptive iOS 26-style glass pill button (clear UIKit glass + spring + haptic).
 struct LiquidGlassPillButtonStyle: ButtonStyle {
     var prominent: Bool = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
@@ -98,28 +98,32 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.94 : 1.0)
             .brightness(configuration.isPressed ? 0.08 : 0)
             .background {
-                Capsule()
-                    .fill(prominent ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial))
-                    .overlay {
-                        if !prominent {
+                if prominent {
+                    Capsule()
+                        .fill(Color.white)
+                        .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+                } else {
+                    Capsule()
+                        .fill(Color.clear)
+                        .background(AppleSystemBlur(style: .systemUltraThinMaterialDark))
+                        .clipShape(Capsule())
+                        .overlay(
                             Capsule()
-                                .fill(Color.white.opacity(configuration.isPressed ? 0.18 : 0.08))
-                        }
-                    }
-                    .overlay {
-                        if !prominent {
+                                .fill(Color.white.opacity(configuration.isPressed ? 0.14 : 0.03))
+                        )
+                        .overlay(
                             Capsule()
                                 .strokeBorder(
                                     LinearGradient(
-                                        colors: [.white.opacity(0.34), .white.opacity(0.06)],
+                                        colors: [.white.opacity(0.42), .white.opacity(0.08)],
                                         startPoint: .top,
                                         endPoint: .bottom
                                     ),
-                                    lineWidth: 1
+                                    lineWidth: 0.85
                                 )
-                        }
-                    }
-                    .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+                        )
+                        .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
+                }
             }
             .animation(.spring(response: 0.24, dampingFraction: 0.65), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, pressed in
@@ -130,7 +134,7 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
     }
 }
 
-/// Adaptive iOS 26-style circular glass button with spring + haptic + specular rim.
+/// Adaptive iOS 26-style circular glass button (clear UIKit glass + specular rim + spring + haptic).
 struct LiquidGlassCircleButtonStyle: ButtonStyle {
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
@@ -139,23 +143,35 @@ struct LiquidGlassCircleButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.91 : 1.0)
             .background {
                 Circle()
-                    .fill(.ultraThinMaterial)
+                    .fill(Color.clear)
+                    .background(AppleSystemBlur(style: .systemUltraThinMaterialDark))
+                    .clipShape(Circle())
                     .overlay(
                         Circle()
                             .fill(
                                 LinearGradient(
                                     colors: [
-                                        Color.white.opacity(configuration.isPressed ? 0.26 : 0.14),
-                                        Color.white.opacity(0.03)
+                                        Color.white.opacity(configuration.isPressed ? 0.22 : 0.06),
+                                        Color.clear
                                     ],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
                             )
                     )
-                    .overlay(LiquidGlassRim(isCircle: true))
-                    .shadow(color: .white.opacity(0.09), radius: 8, y: -1)
-                    .shadow(color: .black.opacity(0.6), radius: 12, y: 6)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.45), .white.opacity(0.08)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 0.9
+                            )
+                    )
+                    .shadow(color: .white.opacity(0.08), radius: 8, y: -1)
+                    .shadow(color: .black.opacity(0.65), radius: 14, y: 6)
             }
             .animation(.spring(response: 0.24, dampingFraction: 0.62), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, pressed in
