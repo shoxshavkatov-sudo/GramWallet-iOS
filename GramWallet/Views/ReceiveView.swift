@@ -86,7 +86,6 @@ struct ReceiveView: View {
                 }
             }
         }
-        .preferredColorScheme(.light)
     }
 
     private func generateQRCode(from string: String) -> UIImage? {

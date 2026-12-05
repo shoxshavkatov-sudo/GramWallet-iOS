@@ -73,6 +73,5 @@ struct SeedPhraseView: View {
                 }
             }
         }
-        .preferredColorScheme(.light)
     }
 }

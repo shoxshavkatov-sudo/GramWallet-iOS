@@ -84,6 +84,5 @@ struct SendView: View {
                 }
             }
         }
-        .preferredColorScheme(.light)
     }
 }

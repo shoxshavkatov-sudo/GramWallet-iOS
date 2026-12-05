@@ -34,7 +34,11 @@ struct DashboardView: View {
     @State private var newWalletWords: [String] = []
     @State private var importSeedText = ""
     @State private var copiedAddress = false
+    @State private var hideBalance = false
+    @State private var displayCurrency = 0 // 0 = USD, 1 = TON, 2 = GRAM
+    @State private var sparkleTrigger = 0
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.light.rawValue
 
     var body: some View {
         UnionTabView(selection: $selectedTab, tabs: AppTab.allCases) {
@@ -85,21 +89,45 @@ struct DashboardView: View {
     private var walletTab: some View {
         NavigationStack {
             List {
-                // Header with GLLIT logo next to title + clear glass key button
+                // Header with GLLIT logo (tap for sparkle burst!) + Theme toggle + Key button
                 Section {
                     HStack(spacing: 12) {
-                        Image("gllit_logo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 36, height: 36)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                        Button {
+                            sparkleTrigger += 1
+                            if hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            }
+                        } label: {
+                            ZStack {
+                                Image("gllit_logo")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 36, height: 36)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                                SparkleBurstView(trigger: sparkleTrigger)
+                            }
+                        }
+                        .buttonStyle(.plain)
 
                         Text("GLLIT WALLET")
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
                             .foregroundStyle(.primary)
 
                         Spacer()
+
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                let isCurrentlyDark = appThemeRaw == AppTheme.dark.rawValue
+                                appThemeRaw = isCurrentlyDark ? AppTheme.light.rawValue : AppTheme.dark.rawValue
+                            }
+                        } label: {
+                            Image(systemName: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 38, height: 38)
+                        }
+                        .buttonStyle(LiquidGlassCircleButtonStyle())
 
                         Button {
                             showSeed = true
@@ -115,7 +143,7 @@ struct DashboardView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                // Clean Static Wallet Card with Address Copy
+                // Clean Static Wallet Card with Animated Balance & Privacy Mode
                 Section {
                     StaticWalletCard {
                         VStack(alignment: .leading, spacing: 18) {
@@ -132,22 +160,56 @@ struct DashboardView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text("TON v4R2")
+                                Button {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                                        displayCurrency = (displayCurrency + 1) % 3
+                                    }
+                                    if hapticsEnabled {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Text(currencyLabel)
+                                        Image(systemName: "arrow.triangle.2.circlepath")
+                                            .font(.system(size: 9, weight: .bold))
+                                    }
                                     .font(.caption2.weight(.semibold).monospaced())
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 8)
+                                    .foregroundStyle(.primary)
+                                    .padding(.horizontal, 9)
                                     .padding(.vertical, 4)
                                     .background(Color(.systemGray6))
                                     .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
                             }
 
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0))
-                                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                                    .foregroundStyle(.primary)
-                                Text(String(format: "%.4f TON  ·  %.2f GRAM", viewModel.overview?.tonBalance ?? 0, viewModel.overview?.gramBalance ?? 0))
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text(formattedHeroBalance)
+                                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.primary)
+                                        .contentTransition(.numericText())
+                                        .blur(radius: hideBalance ? 14 : 0)
+                                        .scaleEffect(hideBalance ? 0.96 : 1.0)
+                                        .animation(.spring(response: 0.36, dampingFraction: 0.78), value: formattedHeroBalance)
+                                        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: hideBalance)
+
+                                    Button {
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                            hideBalance.toggle()
+                                        }
+                                    } label: {
+                                        Image(systemName: hideBalance ? "eye.slash.fill" : "eye.fill")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+
+                                Text(String(format: "%.4f TON  ·  %.2f GRAM  ·  %.2f USDT", viewModel.overview?.tonBalance ?? 0, viewModel.overview?.gramBalance ?? 0, viewModel.overview?.usdtBalance ?? 0))
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(.secondary)
+                                    .blur(radius: hideBalance ? 8 : 0)
                             }
 
                             HStack {
@@ -419,7 +481,18 @@ struct DashboardView: View {
                     iosSettingsRow(icon: "cpu", color: .indigo, title: "Смарт-контракт", detail: "Wallet v4R2")
                 }
 
-                Section("Безопасность и интерфейс") {
+                Section("Оформление и безопасность") {
+                    Picker(selection: $appThemeRaw) {
+                        ForEach(AppTheme.allCases) { theme in
+                            Text(theme.rawValue).tag(theme.rawValue)
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "circle.lefthalf.filled", color: .indigo)
+                            Text("Тема")
+                        }
+                    }
+
                     Button {
                         showSeed = true
                     } label: {
@@ -525,7 +598,6 @@ struct DashboardView: View {
                 }
             }
         }
-        .preferredColorScheme(.light)
     }
 
     private var importWalletSheet: some View {
@@ -561,7 +633,6 @@ struct DashboardView: View {
                 }
             }
         }
-        .preferredColorScheme(.light)
     }
 
     // MARK: - Helpers
@@ -648,6 +719,25 @@ struct DashboardView: View {
             Spacer()
             Text(detail)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    private var currencyLabel: String {
+        switch displayCurrency {
+        case 1: return "TON"
+        case 2: return "GRAM"
+        default: return "USD"
+        }
+    }
+
+    private var formattedHeroBalance: String {
+        switch displayCurrency {
+        case 1:
+            return String(format: "%.4f TON", viewModel.overview?.tonBalance ?? 0)
+        case 2:
+            return String(format: "%.2f GRAM", viewModel.overview?.gramBalance ?? 0)
+        default:
+            return String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0)
         }
     }
 
