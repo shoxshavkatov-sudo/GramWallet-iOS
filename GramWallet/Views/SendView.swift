@@ -54,13 +54,13 @@ struct SendView: View {
                                     .font(.system(size: 40, weight: .bold, design: .rounded))
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.leading)
-                                Text("TON")
+                                Text("GRAM")
                                     .font(.title3.weight(.semibold))
                                     .foregroundStyle(.secondary)
                             }
 
                             HStack {
-                                Text(String(format: "Доступно: %.4f TON (комиссия ~0.005 TON)", viewModel.overview?.tonBalance ?? 0))
+                                Text(String(format: "Доступно: %.4f GRAM (комиссия ~0.005 GRAM)", viewModel.overview?.tonBalance ?? 0))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Spacer()

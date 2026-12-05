@@ -805,8 +805,8 @@ struct DashboardView: View {
             WalletAssetItem(
                 id: "ton",
                 imageName: "ton_logo",
-                name: "Toncoin",
-                symbol: "TON",
+                name: "Gram",
+                symbol: "GRAM",
                 amount: viewModel.overview?.tonBalance ?? 0,
                 decimals: 4,
                 rate: viewModel.overview?.tonRate ?? AssetRate(),
