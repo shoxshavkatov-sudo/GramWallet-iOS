@@ -11,6 +11,7 @@ final class WalletViewModel: ObservableObject {
     @Published var overview: WalletOverview?
     @Published var isLoading = false
     @Published var isSending = false
+    @Published var showWalletReveal = false
     @Published var errorMessage: String?
     @Published var statusBanner: String?
 
@@ -49,7 +50,7 @@ final class WalletViewModel: ObservableObject {
         }
     }
 
-    func addWallet(words: [String], customName: String? = nil) async {
+    func addWallet(words: [String], customName: String? = nil, animateReveal: Bool = false) async {
         isLoading = true
         errorMessage = nil
         do {
@@ -60,6 +61,9 @@ final class WalletViewModel: ObservableObject {
             try KeychainStorage.saveWallets(wallets)
             try KeychainStorage.saveActiveWalletId(entry.id)
             activeWalletId = entry.id
+            if animateReveal {
+                showWalletReveal = true
+            }
             await restoreActive(stored: entry)
         } catch {
             errorMessage = error.localizedDescription

@@ -25,6 +25,7 @@ enum AppTab: Hashable, CaseIterable {
 
 struct DashboardView: View {
     @EnvironmentObject var viewModel: WalletViewModel
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedTab: AppTab = .wallet
     @State private var showSend = false
     @State private var showReceive = false
@@ -39,6 +40,14 @@ struct DashboardView: View {
     @State private var sparkleTrigger = 0
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.light.rawValue
+
+    private var screenBg: Color {
+        colorScheme == .dark ? Color.black : Color(.systemGroupedBackground)
+    }
+
+    private var rowBg: Color {
+        colorScheme == .dark ? Color(white: 0.07) : Color.white
+    }
 
     var body: some View {
         UnionTabView(selection: $selectedTab, tabs: AppTab.allCases) {
@@ -83,6 +92,19 @@ struct DashboardView: View {
         .sheet(isPresented: $showImportWallet) {
             importWalletSheet
         }
+        .overlay {
+            if viewModel.showWalletReveal {
+                WalletRevealOverlay(
+                    walletName: viewModel.activeWalletName,
+                    address: viewModel.friendlyAddress
+                ) {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                        viewModel.showWalletReveal = false
+                    }
+                }
+                .transition(.opacity)
+            }
+        }
     }
 
     // MARK: - Tab 0: Wallet (Light White Theme + Static Card + Live Prices)
@@ -123,30 +145,42 @@ struct DashboardView: View {
                             }
                         } label: {
                             Image(systemName: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 38, height: 38)
+                                .font(.system(size: 15, weight: .semibold))
+                                .frame(width: 24, height: 24)
                         }
-                        .buttonStyle(LiquidGlassCircleButtonStyle())
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .tint(.primary)
 
                         Button {
                             showSeed = true
                         } label: {
                             Image(systemName: "key.fill")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 38, height: 38)
+                                .font(.system(size: 15, weight: .semibold))
+                                .frame(width: 24, height: 24)
                         }
-                        .buttonStyle(LiquidGlassCircleButtonStyle())
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .tint(.primary)
                     }
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
                 }
 
-                // Clean Static Wallet Card with Animated Balance & Privacy Mode
+                // Clean Static Wallet Card with Prominent GLLIT Logo & Animated Balance
                 Section {
                     StaticWalletCard {
-                        VStack(alignment: .leading, spacing: 18) {
+                        ZStack(alignment: .bottomTrailing) {
+                            Image("gllit_logo")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 110, height: 110)
+                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .opacity(colorScheme == .dark ? 0.14 : 0.08)
+                                .offset(x: 10, y: 12)
+                                .allowsHitTesting(false)
+
+                            VStack(alignment: .leading, spacing: 18) {
                             HStack {
                                 HStack(spacing: 8) {
                                     Image("gllit_logo")
@@ -240,6 +274,7 @@ struct DashboardView: View {
                             }
                         }
                         .padding(20)
+                        }
                     }
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 6, trailing: 0))
                     .listRowBackground(Color.clear)
@@ -328,10 +363,11 @@ struct DashboardView: View {
                         }
                     }
                 }
+                .listRowBackground(rowBg)
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(screenBg.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .refreshable {
                 await viewModel.refresh()
@@ -385,7 +421,7 @@ struct DashboardView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(screenBg.ignoresSafeArea())
             .navigationTitle("История")
             .navigationBarTitleDisplayMode(.large)
             .refreshable {
@@ -528,7 +564,7 @@ struct DashboardView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(screenBg.ignoresSafeArea())
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.large)
         }
@@ -574,7 +610,7 @@ struct DashboardView: View {
 
                     Button {
                         Task {
-                            await viewModel.addWallet(words: newWalletWords)
+                            await viewModel.addWallet(words: newWalletWords, animateReveal: true)
                             showAddSeedBackup = false
                             selectedTab = .wallet
                         }
@@ -589,7 +625,7 @@ struct DashboardView: View {
                 }
                 .padding()
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(screenBg.ignoresSafeArea())
             .navigationTitle("Новый кошелёк")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -641,10 +677,12 @@ struct DashboardView: View {
             Button(action: action) {
                 Image(systemName: icon)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 58, height: 58)
+                    .frame(width: 36, height: 36)
             }
-            .buttonStyle(LiquidGlassCircleButtonStyle())
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .controlSize(.large)
+            .tint(.primary)
 
             Text(title)
                 .font(.caption.weight(.medium))
