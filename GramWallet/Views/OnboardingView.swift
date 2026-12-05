@@ -9,116 +9,102 @@ struct OnboardingView: View {
     @State private var seedInput = ""
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
+        VStack(spacing: 28) {
+            Spacer()
 
-            Circle()
-                .fill(Color.white.opacity(0.08))
-                .frame(width: 240, height: 240)
-                .blur(radius: 60)
-                .offset(y: -120)
+            Image("gllit_logo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 104, height: 104)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .shadow(color: .white.opacity(0.08), radius: 20)
 
-            VStack(spacing: 28) {
-                Spacer()
-
-                Image("gllit_logo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 112, height: 112)
-                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                    .overlay(LiquidGlassRim(cornerRadius: 28))
-                    .shadow(color: .white.opacity(0.12), radius: 24)
-
-                VStack(spacing: 10) {
-                    Text("GLLIT WALLET")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .tracking(1.2)
-                        .foregroundStyle(.white)
-                    Text("TON Mainnet · Wallet v4R2\nTON и GRAM в едином стекле")
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(Color.white.opacity(0.55))
-                }
-
-                if let error = viewModel.errorMessage {
-                    Text(error)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .padding(.horizontal)
-                        .multilineTextAlignment(.center)
-                }
-
-                Spacer()
-
-                VStack(spacing: 14) {
-                    Button {
-                        if let words = viewModel.generatePendingMnemonic() {
-                            generatedWords = words
-                            copiedSeed = false
-                            showSeedBackupSheet = true
-                        }
-                    } label: {
-                        HStack(spacing: 8) {
-                            if viewModel.isLoading {
-                                ProgressView().tint(.black)
-                            } else {
-                                Image(systemName: "plus.circle.fill")
-                                Text("Создать новый кошелёк")
-                                    .fontWeight(.semibold)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                        .foregroundStyle(.black)
-                    }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
-                    .disabled(viewModel.isLoading)
-
-                    Button {
-                        showImportSheet = true
-                    } label: {
-                        Text("Импортировать по 24 словам")
-                            .fontWeight(.semibold)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 54)
-                            .foregroundStyle(.white)
-                    }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
-                    .disabled(viewModel.isLoading)
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 34)
+            VStack(spacing: 8) {
+                Text("GLLIT WALLET")
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+                Text("Кошелёк в сети TON Mainnet\nWallet v4R2 · TON и GRAM")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
             }
+
+            if let error = viewModel.errorMessage {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .padding(.horizontal)
+                    .multilineTextAlignment(.center)
+            }
+
+            Spacer()
+
+            VStack(spacing: 12) {
+                Button {
+                    if let words = viewModel.generatePendingMnemonic() {
+                        generatedWords = words
+                        copiedSeed = false
+                        showSeedBackupSheet = true
+                    }
+                } label: {
+                    Group {
+                        if viewModel.isLoading {
+                            ProgressView()
+                        } else {
+                            Label("Создать новый кошелёк", systemImage: "plus.circle.fill")
+                                .font(.headline)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 38)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(.white)
+                .foregroundStyle(.black)
+                .disabled(viewModel.isLoading)
+
+                Button {
+                    showImportSheet = true
+                } label: {
+                    Text("Импортировать по 24 словам")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 38)
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(.white)
+                .disabled(viewModel.isLoading)
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 32)
         }
+        .background(Color.black.ignoresSafeArea())
         .sheet(isPresented: $showSeedBackupSheet) {
             NavigationStack {
                 ScrollView {
                     VStack(spacing: 18) {
-                        VStack(spacing: 6) {
-                            Text("Ваша секретная фраза")
-                                .font(.title3.bold())
-                                .foregroundStyle(.white)
-                            Text("Запишите эти 24 слова по порядку. Они — единственный способ восстановить доступ к вашему кошельку.")
-                                .font(.footnote)
-                                .foregroundStyle(Color.white.opacity(0.6))
-                                .multilineTextAlignment(.center)
-                        }
+                        Text("Запишите эти 24 слова по порядку. Они — единственный способ восстановить доступ к вашему кошельку.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
 
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                             ForEach(Array(generatedWords.enumerated()), id: \.offset) { index, word in
                                 HStack(spacing: 6) {
                                     Text("\(index + 1).")
                                         .font(.caption.monospacedDigit())
-                                        .foregroundStyle(Color.white.opacity(0.45))
+                                        .foregroundStyle(.secondary)
                                         .frame(width: 24, alignment: .trailing)
                                     Text(word)
                                         .font(.subheadline.monospaced())
-                                        .foregroundStyle(.white)
                                     Spacer()
                                 }
-                                .padding(.vertical, 8)
+                                .padding(.vertical, 9)
                                 .padding(.horizontal, 10)
-                                .liquidGlassCard(cornerRadius: 12)
+                                .background(Color(white: 0.11))
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
                         }
 
@@ -130,12 +116,13 @@ struct OnboardingView: View {
                             }
                         } label: {
                             Label(copiedSeed ? "Скопировано!" : "Скопировать 24 слова", systemImage: copiedSeed ? "checkmark" : "doc.on.doc")
-                                .fontWeight(.semibold)
+                                .font(.headline)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 50)
-                                .foregroundStyle(.white)
+                                .frame(height: 36)
                         }
-                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .tint(.white)
 
                         Button {
                             Task {
@@ -145,30 +132,31 @@ struct OnboardingView: View {
                                 }
                             }
                         } label: {
-                            HStack {
+                            Group {
                                 if viewModel.isLoading {
-                                    ProgressView().tint(.black)
+                                    ProgressView()
                                 } else {
                                     Text("Я записал фразу · Открыть кошелёк")
-                                        .fontWeight(.semibold)
+                                        .font(.headline)
                                 }
                             }
                             .frame(maxWidth: .infinity)
-                            .frame(height: 54)
-                            .foregroundStyle(.black)
+                            .frame(height: 38)
                         }
-                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .tint(.white)
+                        .foregroundStyle(.black)
                         .disabled(viewModel.isLoading)
                     }
                     .padding()
                 }
                 .background(Color.black.ignoresSafeArea())
-                .navigationTitle("Регистрация")
+                .navigationTitle("Секретная фраза")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Отмена") { showSeedBackupSheet = false }
-                            .foregroundStyle(.white)
                     }
                 }
             }
@@ -176,52 +164,43 @@ struct OnboardingView: View {
         }
         .sheet(isPresented: $showImportSheet) {
             NavigationStack {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Введите 24 слова сид-фразы через пробел:")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.white.opacity(0.6))
-
-                    TextEditor(text: $seedInput)
-                        .font(.system(.body, design: .monospaced))
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .scrollContentBackground(.hidden)
-                        .padding(12)
-                        .frame(height: 160)
-                        .liquidGlassCard(cornerRadius: 16)
+                Form {
+                    Section("Сид-фраза (24 слова)") {
+                        TextEditor(text: $seedInput)
+                            .font(.system(.body, design: .monospaced))
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .frame(height: 150)
+                    }
 
                     if let error = viewModel.errorMessage {
-                        Text(error)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
-
-                    Button {
-                        Task {
-                            await viewModel.importWallet(phrase: seedInput)
-                            if viewModel.wallet != nil {
-                                showImportSheet = false
-                            }
+                        Section {
+                            Text(error)
+                                .foregroundStyle(.red)
+                                .font(.footnote)
                         }
-                    } label: {
-                        Text("Подключить кошелёк")
-                            .fontWeight(.semibold)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .foregroundStyle(.black)
                     }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
 
-                    Spacer()
+                    Section {
+                        Button {
+                            Task {
+                                await viewModel.importWallet(phrase: seedInput)
+                                if viewModel.wallet != nil {
+                                    showImportSheet = false
+                                }
+                            }
+                        } label: {
+                            Text("Подключить кошелёк")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
                 }
-                .padding()
-                .background(Color.black.ignoresSafeArea())
                 .navigationTitle("Импорт кошелька")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Закрыть") { showImportSheet = false }
-                            .foregroundStyle(.white)
                     }
                 }
             }

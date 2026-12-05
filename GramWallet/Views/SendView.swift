@@ -10,83 +10,48 @@ struct SendView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("ПОЛУЧАТЕЛЬ")
-                            .font(.caption.weight(.semibold))
-                            .tracking(1.0)
-                            .foregroundStyle(Color.white.opacity(0.5))
-                            .padding(.horizontal, 4)
+            Form {
+                Section("Получатель") {
+                    HStack {
+                        TextField("EQ... или UQ... адрес", text: $destination)
+                            .font(.system(.subheadline, design: .monospaced))
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
 
-                        HStack(spacing: 10) {
-                            TextField("EQ... или UQ... адрес", text: $destination)
-                                .font(.system(.subheadline, design: .monospaced))
-                                .foregroundStyle(.white)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-
-                            Button {
-                                if let pasted = UIPasteboard.general.string {
-                                    destination = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
-                                }
-                            } label: {
-                                Text("Вставить")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
+                        Button("Вставить") {
+                            if let pasted = UIPasteboard.general.string {
+                                destination = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
                             }
-                            .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
                         }
-                        .padding(14)
-                        .liquidGlassCard(cornerRadius: 18)
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.small)
                     }
+                }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("СУММА (TON)")
-                                .font(.caption.weight(.semibold))
-                                .tracking(1.0)
-                                .foregroundStyle(Color.white.opacity(0.5))
-                            Spacer()
-                            Text(String(format: "Доступно: %.4f TON", viewModel.overview?.tonBalance ?? 0))
-                                .font(.caption)
-                                .foregroundStyle(Color.white.opacity(0.5))
-                        }
-                        .padding(.horizontal, 4)
+                Section {
+                    TextField("0.0", text: $amount)
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .keyboardType(.decimalPad)
+                } header: {
+                    Text("Сумма (TON)")
+                } footer: {
+                    Text(String(format: "Доступно: %.4f TON", viewModel.overview?.tonBalance ?? 0))
+                }
 
-                        TextField("0.0", text: $amount)
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .keyboardType(.decimalPad)
-                            .padding(16)
-                            .liquidGlassCard(cornerRadius: 18)
-                    }
+                Section("Комментарий (необязательно)") {
+                    TextField("Сообщение к переводу", text: $comment)
+                }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("КОММЕНТАРИЙ (НЕОБЯЗАТЕЛЬНО)")
-                            .font(.caption.weight(.semibold))
-                            .tracking(1.0)
-                            .foregroundStyle(Color.white.opacity(0.5))
-                            .padding(.horizontal, 4)
-
-                        TextField("Сообщение к переводу", text: $comment)
-                            .font(.subheadline)
-                            .foregroundStyle(.white)
-                            .padding(14)
-                            .liquidGlassCard(cornerRadius: 18)
-                    }
-
-                    if let error = viewModel.errorMessage {
+                if let error = viewModel.errorMessage {
+                    Section {
                         Text(error)
-                            .font(.footnote)
                             .foregroundStyle(.red)
-                            .padding(12)
-                            .frame(maxWidth: .infinity)
-                            .liquidGlassCard(cornerRadius: 14)
+                            .font(.footnote)
                     }
+                }
 
+                Section {
                     Button {
                         Task {
                             let ok = await viewModel.sendTON(
@@ -98,31 +63,24 @@ struct SendView: View {
                         }
                     } label: {
                         HStack {
+                            Spacer()
                             if viewModel.isSending {
-                                ProgressView().tint(.black)
+                                ProgressView()
                             } else {
-                                Image(systemName: "arrow.up.circle.fill")
                                 Text("Отправить в TON Mainnet")
-                                    .fontWeight(.semibold)
+                                    .font(.headline)
                             }
+                            Spacer()
                         }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                        .foregroundStyle(.black)
                     }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
                     .disabled(viewModel.isSending || destination.isEmpty || amount.isEmpty)
-                    .padding(.top, 8)
                 }
-                .padding()
             }
-            .background(Color.black.ignoresSafeArea())
             .navigationTitle("Отправить TON")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отмена") { dismiss() }
-                        .foregroundStyle(.white)
                 }
             }
         }

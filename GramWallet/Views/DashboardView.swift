@@ -15,30 +15,27 @@ struct DashboardView: View {
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Color.black.ignoresSafeArea()
-
-            Circle()
-                .fill(Color.white.opacity(0.06))
-                .frame(width: 280, height: 280)
-                .blur(radius: 80)
-                .offset(y: -260)
-                .allowsHitTesting(false)
-
-            Group {
-                switch selectedTab {
-                case 0:
-                    walletTab
-                case 1:
-                    historyTab
-                default:
-                    settingsTab
+        // Real native Apple iOS TabView (native UITabBar blur & animations)
+        TabView(selection: $selectedTab) {
+            walletTab
+                .tabItem {
+                    Label("Кошелёк", systemImage: "wallet.pass.fill")
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .tag(0)
 
-            LiquidGlassTabBar(selectedTab: $selectedTab)
+            historyTab
+                .tabItem {
+                    Label("История", systemImage: "clock.arrow.circlepath")
+                }
+                .tag(1)
+
+            settingsTab
+                .tabItem {
+                    Label("Настройки", systemImage: "gearshape.fill")
+                }
+                .tag(2)
         }
+        .tint(.white)
         .sheet(isPresented: $showSend) {
             SendView()
         }
@@ -56,12 +53,12 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Tab 0: Wallet
+    // MARK: - Tab 0: Wallet (Apple Wallet + native insetGrouped List)
     private var walletTab: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 22) {
-                    // Animated Interactive 3D Card (no green label above)
+            List {
+                // Interactive 3D Apple Card section
+                Section {
                     LiquidGlass3DCard {
                         VStack(alignment: .leading, spacing: 18) {
                             HStack {
@@ -73,16 +70,16 @@ struct DashboardView: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                                     Text(viewModel.activeWalletName.uppercased())
                                         .font(.caption.weight(.bold))
-                                        .tracking(1.1)
-                                        .foregroundStyle(Color.white.opacity(0.85))
+                                        .tracking(1.0)
+                                        .foregroundStyle(.white.opacity(0.85))
                                 }
                                 Spacer()
                                 Text("TON v4R2")
                                     .font(.caption2.weight(.semibold).monospaced())
-                                    .foregroundStyle(Color.white.opacity(0.55))
+                                    .foregroundStyle(.secondary)
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4)
-                                    .background(Color.white.opacity(0.08))
+                                    .background(.ultraThinMaterial)
                                     .clipShape(Capsule())
                             }
 
@@ -92,7 +89,7 @@ struct DashboardView: View {
                                     .foregroundStyle(.white)
                                 Text(String(format: "%.4f TON  ·  %.2f GRAM", viewModel.overview?.tonBalance ?? 0, viewModel.overview?.gramBalance ?? 0))
                                     .font(.caption.weight(.medium))
-                                    .foregroundStyle(Color.white.opacity(0.65))
+                                    .foregroundStyle(.secondary)
                             }
 
                             HStack {
@@ -103,119 +100,99 @@ struct DashboardView: View {
                                         copiedAddress = false
                                     }
                                 } label: {
-                                    HStack(spacing: 6) {
-                                        Text(copiedAddress ? "Скопировано!" : shortAddress(viewModel.friendlyAddress))
-                                            .font(.caption.monospaced())
-                                        Image(systemName: copiedAddress ? "checkmark" : "doc.on.doc")
-                                            .font(.caption2)
-                                    }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .foregroundStyle(copiedAddress ? .green : Color.white.opacity(0.85))
+                                    Label(
+                                        copiedAddress ? "Скопировано!" : shortAddress(viewModel.friendlyAddress),
+                                        systemImage: copiedAddress ? "checkmark" : "doc.on.doc"
+                                    )
+                                    .font(.caption.monospaced())
                                 }
-                                .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
+                                .tint(copiedAddress ? .green : .white)
 
                                 Spacer()
 
                                 Image(systemName: "wave.3.right")
                                     .font(.title3)
-                                    .foregroundStyle(Color.white.opacity(0.35))
+                                    .foregroundStyle(.tertiary)
                             }
                         }
                         .padding(20)
                     }
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                    .listRowBackground(Color.clear)
+                }
 
-                    // 3 Liquid Glass Action Buttons (no Refresh button)
-                    HStack(spacing: 28) {
-                        glassActionButton(title: "Отправить", icon: "arrow.up") {
+                // Native Apple circular action buttons
+                Section {
+                    HStack(spacing: 0) {
+                        Spacer()
+                        appleActionButton(title: "Отправить", icon: "arrow.up") {
                             showSend = true
                         }
-                        glassActionButton(title: "Получить", icon: "arrow.down") {
+                        Spacer()
+                        appleActionButton(title: "Получить", icon: "arrow.down") {
                             showReceive = true
                         }
-                        glassActionButton(title: "QR-код", icon: "qrcode") {
+                        Spacer()
+                        appleActionButton(title: "QR-код", icon: "qrcode") {
                             showReceive = true
                         }
+                        Spacer()
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 6)
+                    .listRowBackground(Color.clear)
+                }
 
-                    if let banner = viewModel.statusBanner {
+                if let banner = viewModel.statusBanner {
+                    Section {
                         Text(banner)
                             .font(.footnote)
                             .foregroundStyle(.green)
-                            .padding(12)
-                            .frame(maxWidth: .infinity)
-                            .liquidGlassCard(cornerRadius: 14)
                     }
+                }
 
-                    if let error = viewModel.errorMessage {
+                if let error = viewModel.errorMessage {
+                    Section {
                         Text(error)
                             .font(.footnote)
                             .foregroundStyle(.red)
-                            .padding(12)
-                            .frame(maxWidth: .infinity)
-                            .liquidGlassCard(cornerRadius: 14)
-                    }
-
-                    // Assets Section
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Активы")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.white.opacity(0.55))
-                            .padding(.horizontal, 4)
-
-                        VStack(spacing: 0) {
-                            assetRow(
-                                imageName: "ton_logo",
-                                name: "Toncoin",
-                                symbol: "TON",
-                                amount: viewModel.overview?.tonBalance ?? 0,
-                                decimals: 4,
-                                usdPrice: viewModel.overview?.tonUSDPrice ?? 0
-                            )
-                            Divider().background(Color.white.opacity(0.08)).padding(.leading, 66)
-                            assetRow(
-                                imageName: "gram_logo",
-                                name: "Gram",
-                                symbol: "GRAM",
-                                amount: viewModel.overview?.gramBalance ?? 0,
-                                decimals: 2,
-                                usdPrice: viewModel.overview?.gramUSDPrice ?? 0
-                            )
-                        }
-                        .liquidGlassCard(cornerRadius: 22)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 96)
+
+                // Native iOS InsetGrouped Assets
+                Section("Активы") {
+                    assetRow(
+                        imageName: "ton_logo",
+                        name: "Toncoin",
+                        symbol: "TON",
+                        amount: viewModel.overview?.tonBalance ?? 0,
+                        decimals: 4,
+                        usdPrice: viewModel.overview?.tonUSDPrice ?? 0
+                    )
+                    assetRow(
+                        imageName: "gram_logo",
+                        name: "Gram",
+                        symbol: "GRAM",
+                        amount: viewModel.overview?.gramBalance ?? 0,
+                        decimals: 2,
+                        usdPrice: viewModel.overview?.gramUSDPrice ?? 0
+                    )
+                }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
             .background(Color.black.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("GLLIT WALLET")
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 8) {
-                        Image("gllit_logo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 28, height: 28)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        Text("GLLIT WALLET")
-                            .font(.headline.weight(.bold))
-                            .tracking(0.6)
-                            .foregroundStyle(.white)
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showSeed = true
                     } label: {
                         Image(systemName: "key.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
                     }
-                    .buttonStyle(LiquidGlassCircleButtonStyle())
                 }
             }
             .refreshable {
@@ -227,83 +204,59 @@ struct DashboardView: View {
     // MARK: - Tab 1: History
     private var historyTab: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 12) {
-                    let txs = viewModel.overview?.transactions ?? []
-                    if txs.isEmpty {
-                        VStack(spacing: 10) {
-                            Image(systemName: "tray")
-                                .font(.largeTitle)
-                                .foregroundStyle(Color.white.opacity(0.3))
-                            Text("Транзакций пока нет")
-                                .font(.headline)
-                                .foregroundStyle(Color.white.opacity(0.8))
-                            Text("Пополните кошелёк на ваш адрес UQ... в сети TON Mainnet")
-                                .font(.caption)
-                                .multilineTextAlignment(.center)
-                                .foregroundStyle(Color.white.opacity(0.45))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 48)
-                        .liquidGlassCard(cornerRadius: 22)
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(Array(txs.enumerated()), id: \.element.id) { idx, tx in
-                                HStack(spacing: 12) {
-                                    ZStack {
-                                        Circle()
-                                            .fill((tx.isIncoming ? Color.green : Color.white).opacity(0.14))
-                                            .frame(width: 40, height: 40)
-                                        Image(systemName: tx.isIncoming ? "arrow.down.left" : "arrow.up.right")
-                                            .font(.subheadline.weight(.bold))
-                                            .foregroundStyle(tx.isIncoming ? .green : .white)
+            List {
+                let txs = viewModel.overview?.transactions ?? []
+                if txs.isEmpty {
+                    ContentUnavailableView(
+                        "Транзакций пока нет",
+                        systemImage: "tray",
+                        description: Text("Пополните кошелёк на ваш адрес UQ... в сети TON Mainnet")
+                    )
+                    .listRowBackground(Color.clear)
+                } else {
+                    Section("Последние операции") {
+                        ForEach(txs) { tx in
+                            HStack(spacing: 12) {
+                                Image(systemName: tx.isIncoming ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(tx.isIncoming ? .green : .white)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(tx.isIncoming ? "Получено" : "Отправлено")
+                                        .font(.subheadline.weight(.semibold))
+                                    Text(shortAddress(tx.counterparty))
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(.secondary)
+                                    if let comment = tx.comment, !comment.isEmpty {
+                                        Text(comment)
+                                            .font(.caption)
+                                            .foregroundStyle(.blue)
                                     }
-
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(tx.isIncoming ? "Получено" : "Отправлено")
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.white)
-                                        Text(shortAddress(tx.counterparty))
-                                            .font(.caption.monospaced())
-                                            .foregroundStyle(Color.white.opacity(0.5))
-                                        if let comment = tx.comment, !comment.isEmpty {
-                                            Text(comment)
-                                                .font(.caption)
-                                                .foregroundStyle(Color.white.opacity(0.75))
-                                        }
-                                    }
-
-                                    Spacer()
-
-                                    Text("\(tx.isIncoming ? "+" : "-")\(String(format: "%.4f", tx.amountTON)) TON")
-                                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                                        .foregroundStyle(tx.isIncoming ? .green : .white)
                                 }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 12)
 
-                                if idx < txs.count - 1 {
-                                    Divider().background(Color.white.opacity(0.08)).padding(.leading, 66)
-                                }
+                                Spacer()
+
+                                Text("\(tx.isIncoming ? "+" : "-")\(String(format: "%.4f", tx.amountTON)) TON")
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(tx.isIncoming ? .green : .white)
                             }
+                            .padding(.vertical, 2)
                         }
-                        .liquidGlassCard(cornerRadius: 22)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 96)
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
             .background(Color.black.ignoresSafeArea())
             .navigationTitle("История")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .refreshable {
                 await viewModel.refresh()
             }
         }
     }
 
-    // MARK: - Tab 2: Settings (iPhone Settings style + Multi-Wallet)
+    // MARK: - Tab 2: Settings (100% Apple iPhone Settings.app style)
     private var settingsTab: some View {
         NavigationStack {
             List {
@@ -313,20 +266,17 @@ struct DashboardView: View {
                             .resizable()
                             .scaledToFit()
                             .frame(width: 54, height: 54)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(LiquidGlassRim(cornerRadius: 14))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(viewModel.activeWalletName)
-                                .font(.headline.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .font(.headline)
                             Text(shortAddress(viewModel.friendlyAddress))
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Image(systemName: "doc.on.doc")
-                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
@@ -336,9 +286,7 @@ struct DashboardView: View {
                         copiedAddress = true
                     }
                 }
-                .listRowBackground(Color(white: 0.11))
 
-                // Multi-Wallet Management
                 Section("Мои кошельки") {
                     ForEach(viewModel.wallets) { item in
                         Button {
@@ -350,7 +298,8 @@ struct DashboardView: View {
                                     .foregroundStyle(.white)
                                 Spacer()
                                 if item.id == viewModel.activeWalletId {
-                                    Image(systemName: "checkmark.circle.fill")
+                                    Image(systemName: "checkmark")
+                                        .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.blue)
                                 }
                             }
@@ -381,7 +330,6 @@ struct DashboardView: View {
                         }
                     }
                 }
-                .listRowBackground(Color(white: 0.11))
 
                 Section("Блокчейн и сеть") {
                     iosSettingsRow(icon: "globe", color: .green, title: "Сеть", detail: "TON Mainnet")
@@ -394,7 +342,6 @@ struct DashboardView: View {
                     )
                     iosSettingsRow(icon: "cpu", color: .indigo, title: "Смарт-контракт", detail: "Wallet v4R2")
                 }
-                .listRowBackground(Color(white: 0.11))
 
                 Section("Безопасность и интерфейс") {
                     Button {
@@ -415,12 +362,9 @@ struct DashboardView: View {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "iphone.radiowaves.left.and.right", color: .purple)
                             Text("Тактильный отклик")
-                                .foregroundStyle(.white)
                         }
                     }
-                    .tint(.green)
                 }
-                .listRowBackground(Color(white: 0.11))
 
                 Section {
                     Button(role: .destructive) {
@@ -429,17 +373,13 @@ struct DashboardView: View {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "rectangle.portrait.and.arrow.right", color: .red)
                             Text("Выйти из всех кошельков")
-                                .foregroundStyle(.red)
                         }
                     }
                 }
-                .listRowBackground(Color(white: 0.11))
             }
+            .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Color.black.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) {
-                Color.clear.frame(height: 84)
-            }
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.large)
         }
@@ -452,23 +392,23 @@ struct DashboardView: View {
                 VStack(spacing: 18) {
                     Text("Запишите 24 слова для нового кошелька:")
                         .font(.subheadline)
-                        .foregroundStyle(Color.white.opacity(0.65))
+                        .foregroundStyle(.secondary)
 
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                         ForEach(Array(newWalletWords.enumerated()), id: \.offset) { index, word in
                             HStack(spacing: 6) {
                                 Text("\(index + 1).")
                                     .font(.caption.monospacedDigit())
-                                    .foregroundStyle(Color.white.opacity(0.45))
+                                    .foregroundStyle(.secondary)
                                     .frame(width: 24, alignment: .trailing)
                                 Text(word)
                                     .font(.subheadline.monospaced())
-                                    .foregroundStyle(.white)
                                 Spacer()
                             }
-                            .padding(.vertical, 8)
+                            .padding(.vertical, 9)
                             .padding(.horizontal, 10)
-                            .liquidGlassCard(cornerRadius: 12)
+                            .background(Color(white: 0.11))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                     }
 
@@ -476,12 +416,13 @@ struct DashboardView: View {
                         UIPasteboard.general.string = newWalletWords.joined(separator: " ")
                     } label: {
                         Label("Скопировать 24 слова", systemImage: "doc.on.doc")
-                            .fontWeight(.semibold)
+                            .font(.headline)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .foregroundStyle(.white)
+                            .frame(height: 36)
                     }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(.white)
 
                     Button {
                         Task {
@@ -491,12 +432,14 @@ struct DashboardView: View {
                         }
                     } label: {
                         Text("Создать и переключиться")
-                            .fontWeight(.semibold)
+                            .font(.headline)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 54)
-                            .foregroundStyle(.black)
+                            .frame(height: 38)
                     }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(.white)
+                    .foregroundStyle(.black)
                 }
                 .padding()
             }
@@ -506,7 +449,6 @@ struct DashboardView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отмена") { showAddSeedBackup = false }
-                        .foregroundStyle(.white)
                 }
             }
         }
@@ -515,45 +457,34 @@ struct DashboardView: View {
 
     private var importWalletSheet: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Введите 24 слова сид-фразы через пробел:")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.white.opacity(0.6))
-
-                TextEditor(text: $importSeedText)
-                    .font(.system(.body, design: .monospaced))
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .scrollContentBackground(.hidden)
-                    .padding(12)
-                    .frame(height: 160)
-                    .liquidGlassCard(cornerRadius: 16)
-
-                Button {
-                    Task {
-                        await viewModel.importWallet(phrase: importSeedText)
-                        showImportWallet = false
-                        selectedTab = 0
-                    }
-                } label: {
-                    Text("Добавить кошелёк")
-                        .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                        .foregroundStyle(.black)
+            Form {
+                Section("Сид-фраза (24 слова)") {
+                    TextEditor(text: $importSeedText)
+                        .font(.system(.body, design: .monospaced))
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .frame(height: 150)
                 }
-                .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
 
-                Spacer()
+                Section {
+                    Button {
+                        Task {
+                            await viewModel.importWallet(phrase: importSeedText)
+                            showImportWallet = false
+                            selectedTab = 0
+                        }
+                    } label: {
+                        Text("Добавить кошелёк")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
             }
-            .padding()
-            .background(Color.black.ignoresSafeArea())
             .navigationTitle("Импорт кошелька")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отмена") { showImportWallet = false }
-                        .foregroundStyle(.white)
                 }
             }
         }
@@ -561,19 +492,21 @@ struct DashboardView: View {
     }
 
     // MARK: - Helpers
-    private func glassActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
+    private func appleActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
             Button(action: action) {
                 Image(systemName: icon)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
+                    .background(.thinMaterial)
+                    .clipShape(Circle())
             }
-            .buttonStyle(LiquidGlassCircleButtonStyle())
+            .buttonStyle(.plain)
 
             Text(title)
                 .font(.caption.weight(.medium))
-                .foregroundStyle(Color.white.opacity(0.8))
+                .foregroundStyle(.white)
         }
     }
 
@@ -587,16 +520,15 @@ struct DashboardView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .font(.body.weight(.semibold))
                 if usdPrice > 0 {
                     Text(String(format: "$%.4f", usdPrice))
                         .font(.caption)
-                        .foregroundStyle(Color.white.opacity(0.5))
+                        .foregroundStyle(.secondary)
                 } else {
                     Text(symbol)
                         .font(.caption)
-                        .foregroundStyle(Color.white.opacity(0.5))
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -604,17 +536,15 @@ struct DashboardView: View {
 
             VStack(alignment: .trailing, spacing: 2) {
                 Text("\(String(format: "%.\(decimals)f", amount)) \(symbol)")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.white)
+                    .font(.body.weight(.semibold).monospacedDigit())
                 if usdPrice > 0 {
                     Text(String(format: "$%.2f", amount * usdPrice))
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(Color.white.opacity(0.5))
+                        .foregroundStyle(.secondary)
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 4)
     }
 
     private func iosIconBadge(icon: String, color: Color) -> some View {
@@ -632,7 +562,6 @@ struct DashboardView: View {
         HStack(spacing: 12) {
             iosIconBadge(icon: icon, color: color)
             Text(title)
-                .foregroundStyle(.white)
             Spacer()
             Text(detail)
                 .foregroundStyle(.secondary)
