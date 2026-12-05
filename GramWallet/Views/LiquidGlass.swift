@@ -47,9 +47,9 @@ struct StretchyGlassCircleButton: View {
     var body: some View {
         let isDark = colorScheme == .dark
         ZStack {
-            // Ultra-transparent `.matte` glass base
+            // Pure iPhone SDK clear glass (zero opaque tint)
             Circle()
-                .fill(Color.white.opacity(isPressed ? (isDark ? 0.10 : 0.28) : (isDark ? 0.02 : 0.10)))
+                .fill(Color.clear)
                 .background(AppleSystemBlur())
                 .clipShape(Circle())
                 .overlay(
@@ -57,27 +57,25 @@ struct StretchyGlassCircleButton: View {
                         .strokeBorder(
                             LinearGradient(
                                 stops: [
-                                    .init(color: .white.opacity(isDark ? 0.06 : 0.30), location: 0.0),
-                                    .init(color: .white.opacity(isDark ? 0.32 : 0.95), location: 0.5),
-                                    .init(color: .white.opacity(isDark ? 0.06 : 0.30), location: 1.0)
+                                    .init(color: .white.opacity(isDark ? 0.08 : 0.35), location: 0.0),
+                                    .init(color: .white.opacity(isDark ? 0.35 : 0.95), location: 0.5),
+                                    .init(color: .white.opacity(isDark ? 0.08 : 0.35), location: 1.0)
                                 ],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             ),
-                            lineWidth: 0.9
+                            lineWidth: 0.75
                         )
                 )
-                .shadow(color: .black.opacity(isDark ? 0.38 : 0.06), radius: 10, y: 4)
+                .shadow(color: .black.opacity(isDark ? 0.35 : 0.05), radius: 8, y: 3)
 
-            // `.glass > .lens` overlay that pops in on press
             if isPressed {
                 Circle()
-                    .fill(Color.white.opacity(isDark ? 0.08 : 0.20))
+                    .fill(Color.white.opacity(isDark ? 0.08 : 0.16))
                     .overlay(
                         Circle()
-                            .strokeBorder(Color.white.opacity(isDark ? 0.45 : 0.95), lineWidth: 1.1)
+                            .strokeBorder(Color.white.opacity(isDark ? 0.45 : 0.95), lineWidth: 1.0)
                     )
-                    .shadow(color: .white.opacity(0.18), radius: 8)
                     .transition(.opacity)
             }
 
@@ -181,27 +179,23 @@ struct FlippingBlackWalletCard: View {
 
     @State private var dragTilt: CGSize = .zero
     @State private var isDragging = false
+    @State private var shimmerPhase = false
     @State private var copied = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            let autoX = sin(t * 0.95) * 2.2
-            let autoY = cos(t * 0.75) * 3.0
-            let dragX = Double(-dragTilt.height / 18).clamped(to: -7...7)
-            let dragY = Double(dragTilt.width / 18).clamped(to: -7...7)
-            let rotX = isDragging ? dragX : autoX
-            let rotY = isDragging ? dragY : autoY
+        let dragX = Double(-dragTilt.height / 18).clamped(to: -7...7)
+        let dragY = Double(dragTilt.width / 18).clamped(to: -7...7)
+        let rotX = isDragging ? dragX : (shimmerPhase ? 1.8 : -1.8)
+        let rotY = isDragging ? dragY : (shimmerPhase ? 2.5 : -2.5)
+        let sheenX = isDragging
+            ? (0.5 + (dragTilt.width / 300).clamped(to: -0.35...0.35))
+            : (shimmerPhase ? 0.78 : 0.22)
+        let sheenY = isDragging
+            ? (0.25 + (dragTilt.height / 300).clamped(to: -0.25...0.25))
+            : (shimmerPhase ? 0.45 : 0.18)
 
-            let sheenX = isDragging
-                ? (0.5 + (dragTilt.width / 300).clamped(to: -0.35...0.35))
-                : (0.5 + sin(t * 0.75) * 0.30)
-            let sheenY = isDragging
-                ? (0.25 + (dragTilt.height / 300).clamped(to: -0.25...0.25))
-                : (0.28 + cos(t * 0.95) * 0.20)
-
-            ZStack {
+        ZStack {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .fill(
                         LinearGradient(
@@ -350,7 +344,11 @@ struct FlippingBlackWalletCard: View {
                         }
                     }
             )
-        }
+            .onAppear {
+                withAnimation(.easeInOut(duration: 4.0).repeatForever(autoreverses: true)) {
+                    shimmerPhase = true
+                }
+            }
     }
 }
 

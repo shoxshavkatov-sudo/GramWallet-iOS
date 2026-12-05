@@ -20,6 +20,8 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Используется для защиты доступа к вашему кошельку GLLIT WALLET.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -30,6 +32,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>tc</string>
+				<string>tonconnect</string>
 				<string>ton</string>
 				<string>gllit</string>
 			</array>

@@ -14,6 +14,8 @@
 		33F07B6816C6CB48C8F24204 /* LiquidGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75EEF6B191A1C4F75DB7CE4D /* LiquidGlass.swift */; };
 		3DD4D0E489B4A40BD52D0AF1 /* GramWalletApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24EBAFC50E1FCFA911F9470 /* GramWalletApp.swift */; };
 		4307F00AECBE600FC9AB84F8 /* ReceiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93D3904AF15EE9A8A0D2AA33 /* ReceiveView.swift */; };
+		4560B4910A89C27C82F347CD /* LegalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 281C0C5AAAEBD7AF2FCC525E /* LegalViews.swift */; };
+		4B9720A6F5DAC3662C27FBF1 /* LockScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D810CA9DFDF328E52EEAC559 /* LockScreenView.swift */; };
 		4EE697A8979D80A3AAC50445 /* SeedPhraseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2674E762FF82D8AB277D3B6 /* SeedPhraseView.swift */; };
 		588CCB4A87E4B1104724FBE8 /* SendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DED87335F88E99EBFA689BA /* SendView.swift */; };
 		69E550080042493EE9339C0D /* UnionTabBarWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A041202C5928EB4988D901BA /* UnionTabBarWindow.swift */; };
@@ -22,6 +24,7 @@
 		8F5DFAF31412C4B01A41864A /* GramCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2B4458484E6910CDD7DD3A5B /* GramCore */; };
 		97259CA5719EC73173CFDD31 /* WalletViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6EE42852EA3ABF94B744D25 /* WalletViewModel.swift */; };
 		9F26BFF9EDC83ED142638DF3 /* AssetDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3515E9444DF1E7D2226CCBEC /* AssetDetailView.swift */; };
+		C20350FFADB1F20FF0328459 /* AppLockManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6973A39ADEB8A2876B99F310 /* AppLockManager.swift */; };
 		EBD5B819F13775B3B470807D /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A806E5E000A350EA2BFC7E88 /* ContentView.swift */; };
 		F1393BE6C2C3F0457D41D378 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 42990DA477968D12DB16F913 /* Assets.xcassets */; };
 		F4791BE45C212C6E02B87286 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88A0CD6C8F66B92268FE06D7 /* DashboardView.swift */; };
@@ -33,10 +36,12 @@
 		120C432195A3D563E5D9C079 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1CC76D685143EDD039937578 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		1FC99A4D17AC936DB57EBD55 /* GLLITWallet.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GLLITWallet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		281C0C5AAAEBD7AF2FCC525E /* LegalViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalViews.swift; sourceTree = "<group>"; };
 		3515E9444DF1E7D2226CCBEC /* AssetDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetDetailView.swift; sourceTree = "<group>"; };
 		3D765576B622DC557997AE8C /* AdaptiveTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveTabBar.swift; sourceTree = "<group>"; };
 		42990DA477968D12DB16F913 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6464160BE80321E9DA2662FC /* KeychainStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStorage.swift; sourceTree = "<group>"; };
+		6973A39ADEB8A2876B99F310 /* AppLockManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockManager.swift; sourceTree = "<group>"; };
 		6AC3AC98F3115B804A3E53DC /* GramCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GramCore; path = GramCore; sourceTree = SOURCE_ROOT; };
 		75EEF6B191A1C4F75DB7CE4D /* LiquidGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlass.swift; sourceTree = "<group>"; };
 		7DED87335F88E99EBFA689BA /* SendView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendView.swift; sourceTree = "<group>"; };
@@ -48,6 +53,7 @@
 		B7248AF074A4A7A02838764C /* UnionTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnionTabView.swift; sourceTree = "<group>"; };
 		C6EE42852EA3ABF94B744D25 /* WalletViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletViewModel.swift; sourceTree = "<group>"; };
 		D2674E762FF82D8AB277D3B6 /* SeedPhraseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedPhraseView.swift; sourceTree = "<group>"; };
+		D810CA9DFDF328E52EEAC559 /* LockScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenView.swift; sourceTree = "<group>"; };
 		E24EBAFC50E1FCFA911F9470 /* GramWalletApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GramWalletApp.swift; sourceTree = "<group>"; };
 		EB63108FC8F946FE181BD508 /* GlassTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassTabBar.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -70,7 +76,9 @@
 				3515E9444DF1E7D2226CCBEC /* AssetDetailView.swift */,
 				A806E5E000A350EA2BFC7E88 /* ContentView.swift */,
 				88A0CD6C8F66B92268FE06D7 /* DashboardView.swift */,
+				281C0C5AAAEBD7AF2FCC525E /* LegalViews.swift */,
 				75EEF6B191A1C4F75DB7CE4D /* LiquidGlass.swift */,
+				D810CA9DFDF328E52EEAC559 /* LockScreenView.swift */,
 				1CC76D685143EDD039937578 /* OnboardingView.swift */,
 				93D3904AF15EE9A8A0D2AA33 /* ReceiveView.swift */,
 				D2674E762FF82D8AB277D3B6 /* SeedPhraseView.swift */,
@@ -103,6 +111,7 @@
 		C7AAEB51E6449E55C54F13DF /* GramWallet */ = {
 			isa = PBXGroup;
 			children = (
+				6973A39ADEB8A2876B99F310 /* AppLockManager.swift */,
 				42990DA477968D12DB16F913 /* Assets.xcassets */,
 				E24EBAFC50E1FCFA911F9470 /* GramWalletApp.swift */,
 				120C432195A3D563E5D9C079 /* Info.plist */,
@@ -207,6 +216,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0433C77B3957CE966864886F /* AdaptiveTabBar.swift in Sources */,
+				C20350FFADB1F20FF0328459 /* AppLockManager.swift in Sources */,
 				9F26BFF9EDC83ED142638DF3 /* AssetDetailView.swift in Sources */,
 				10149A3BDD1326A5C0556B0A /* BlurFadeModifier.swift in Sources */,
 				EBD5B819F13775B3B470807D /* ContentView.swift in Sources */,
@@ -214,7 +224,9 @@
 				6B56CB3E251587956F399971 /* GlassTabBar.swift in Sources */,
 				3DD4D0E489B4A40BD52D0AF1 /* GramWalletApp.swift in Sources */,
 				FA8336AA5DF98C98174830BB /* KeychainStorage.swift in Sources */,
+				4560B4910A89C27C82F347CD /* LegalViews.swift in Sources */,
 				33F07B6816C6CB48C8F24204 /* LiquidGlass.swift in Sources */,
+				4B9720A6F5DAC3662C27FBF1 /* LockScreenView.swift in Sources */,
 				26FEEEA21C25B80576478B7B /* OnboardingView.swift in Sources */,
 				4307F00AECBE600FC9AB84F8 /* ReceiveView.swift in Sources */,
 				4EE697A8979D80A3AAC50445 /* SeedPhraseView.swift in Sources */,

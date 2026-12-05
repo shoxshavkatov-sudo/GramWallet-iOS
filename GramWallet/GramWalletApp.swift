@@ -19,7 +19,9 @@ enum AppTheme: String, CaseIterable, Identifiable {
 @main
 struct GramWalletApp: App {
     @StateObject private var viewModel = WalletViewModel()
+    @StateObject private var lockManager = AppLockManager()
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.light.rawValue
+    @Environment(\.scenePhase) private var scenePhase
 
     private var selectedScheme: ColorScheme? {
         (AppTheme(rawValue: appThemeRaw) ?? .light).colorScheme
@@ -27,12 +29,26 @@ struct GramWalletApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(viewModel)
-                .preferredColorScheme(selectedScheme)
-                .onOpenURL { url in
-                    viewModel.handleIncomingURL(url)
+            ZStack {
+                ContentView()
+                    .environmentObject(viewModel)
+                    .environmentObject(lockManager)
+
+                if !lockManager.isUnlocked {
+                    LockScreenView(lockManager: lockManager)
+                        .transition(.opacity)
+                        .zIndex(100)
                 }
+            }
+            .preferredColorScheme(selectedScheme)
+            .onOpenURL { url in
+                viewModel.handleIncomingURL(url)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background {
+                    lockManager.lockIfNeeded()
+                }
+            }
         }
     }
 }

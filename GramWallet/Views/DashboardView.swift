@@ -25,11 +25,15 @@ enum AppTab: Hashable, CaseIterable {
 
 struct DashboardView: View {
     @EnvironmentObject var viewModel: WalletViewModel
+    @EnvironmentObject var lockManager: AppLockManager
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedTab: AppTab = .wallet
     @State private var showSend = false
     @State private var showReceive = false
     @State private var showSeed = false
+    @State private var showSetPin = false
+    @State private var showPasteTonConnect = false
+    @State private var tonConnectLinkInput = ""
     @State private var showAddSeedBackup = false
     @State private var showImportWallet = false
     @State private var selectedAsset: WalletAssetItem?
@@ -92,6 +96,65 @@ struct DashboardView: View {
         }
         .sheet(isPresented: $showImportWallet) {
             importWalletSheet
+        }
+        .sheet(isPresented: $showSetPin) {
+            LockScreenView(lockManager: lockManager, isSettingNewPin: true) { pin in
+                lockManager.setPin(pin)
+            }
+        }
+        .sheet(isPresented: $showPasteTonConnect) {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("В Telegram Mini Apps сторонние (не из App Store) кошельки не отображаются в общем списке, но вы можете скопировать ссылку TON Connect (tc://...) в боте и вставить её сюда:")
+                        .font(.system(.footnote, design: .rounded))
+                        .foregroundStyle(.secondary)
+
+                    TextField("tc://?v=2&...", text: $tonConnectLinkInput)
+                        .font(.system(.subheadline, design: .monospaced))
+                        .padding(14)
+                        .background(rowBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    Button {
+                        if let pasted = UIPasteboard.general.string {
+                            tonConnectLinkInput = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
+                    } label: {
+                        Label("Вставить из буфера", systemImage: "doc.on.clipboard")
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 46)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
+
+                    Button {
+                        if let url = URL(string: tonConnectLinkInput.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                            showPasteTonConnect = false
+                            viewModel.handleIncomingURL(url)
+                        }
+                    } label: {
+                        Text("Подключить")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(colorScheme == .dark ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                    .disabled(tonConnectLinkInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    Spacer()
+                }
+                .padding()
+                .background(screenBg.ignoresSafeArea())
+                .navigationTitle("Подключить dApp / Бот")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Закрыть") { showPasteTonConnect = false }
+                    }
+                }
+            }
         }
         .sheet(item: $selectedAsset) { asset in
             AssetDetailView(
@@ -471,6 +534,23 @@ struct DashboardView: View {
                     iosSettingsRow(icon: "cpu", color: .indigo, title: "Смарт-контракт", detail: "Wallet v4R2")
                 }
 
+                    Button {
+                        tonConnectLinkInput = ""
+                        showPasteTonConnect = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "link", color: .cyan)
+                            Text("Подключить к боту / dApp (tc://)")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+                .listRowBackground(rowBg)
+
                 Section("Оформление и безопасность") {
                     Picker(selection: $appThemeRaw) {
                         ForEach(AppTheme.allCases) { theme in
@@ -480,6 +560,34 @@ struct DashboardView: View {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "circle.lefthalf.filled", color: .indigo)
                             Text("Тема")
+                        }
+                    }
+
+                    Toggle(isOn: Binding(
+                        get: { lockManager.pinEnabled },
+                        set: { newValue in
+                            if newValue {
+                                showSetPin = true
+                            } else {
+                                lockManager.disableLock()
+                            }
+                        }
+                    )) {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "lock.fill", color: .blue)
+                            Text("PIN-код (4 цифры)")
+                        }
+                    }
+
+                    if lockManager.pinEnabled {
+                        Toggle(isOn: Binding(
+                            get: { lockManager.faceIDEnabled },
+                            set: { lockManager.setFaceID($0) }
+                        )) {
+                            HStack(spacing: 12) {
+                                iosIconBadge(icon: "faceid", color: .green)
+                                Text("Вход по Face ID")
+                            }
                         }
                     }
 
@@ -504,6 +612,52 @@ struct DashboardView: View {
                         }
                     }
                 }
+                .listRowBackground(rowBg)
+
+                Section("Правовая информация") {
+                    NavigationLink {
+                        LegalInfoView(
+                            title: "Используйте ответственно",
+                            icon: "exclamationmark.shield.fill",
+                            iconColor: .orange,
+                            items: LegalContent.useResponsibly
+                        )
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "exclamationmark.shield.fill", color: .orange)
+                            Text("Используйте ответственно")
+                        }
+                    }
+
+                    NavigationLink {
+                        LegalInfoView(
+                            title: "Условия использования",
+                            icon: "doc.text.fill",
+                            iconColor: .blue,
+                            items: LegalContent.termsOfUse
+                        )
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "doc.text.fill", color: .blue)
+                            Text("Условия использования")
+                        }
+                    }
+
+                    NavigationLink {
+                        LegalInfoView(
+                            title: "Политика конфиденциальности",
+                            icon: "hand.raised.fill",
+                            iconColor: .purple,
+                            items: LegalContent.privacyPolicy
+                        )
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "hand.raised.fill", color: .purple)
+                            Text("Политика конфиденциальности")
+                        }
+                    }
+                }
+                .listRowBackground(rowBg)
 
                 Section {
                     Button(role: .destructive) {

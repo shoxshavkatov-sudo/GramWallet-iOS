@@ -119,8 +119,15 @@ public final class TonMainnetClient: Sendable {
     private let tonAPIBase = URL(string: "https://tonapi.io/v2")!
     private let tonCenterBase = URL(string: "https://toncenter.com/api/v2")!
 
-    public init(session: URLSession = .shared) {
-        self.session = session
+    public init(session: URLSession? = nil) {
+        if let session {
+            self.session = session
+        } else {
+            let config = URLSessionConfiguration.default
+            config.timeoutIntervalForRequest = 10
+            config.timeoutIntervalForResource = 15
+            self.session = URLSession(configuration: config)
+        }
     }
 
     public func fetchOverview(for address: TonAddress) async throws -> WalletOverview {
