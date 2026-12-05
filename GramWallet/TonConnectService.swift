@@ -213,8 +213,9 @@ final class TonConnectService: ObservableObject {
 
     private func startListener(for session: TonConnectSession) {
         sseTasks[session.id]?.cancel()
+        let bridge = self.bridgeBase
         sseTasks[session.id] = Task { [weak self] in
-            guard let url = URL(string: "\(bridgeBase)/events?client_id=\(session.sessionPublicKeyHex)") else { return }
+            guard let url = URL(string: "\(bridge)/events?client_id=\(session.sessionPublicKeyHex)") else { return }
             while !Task.isCancelled {
                 do {
                     let (bytes, _) = try await URLSession.shared.bytes(from: url)
@@ -227,13 +228,13 @@ final class TonConnectService: ObservableObject {
                               let fromHex = envelope["from"] as? String,
                               let msgB64 = envelope["message"] as? String,
                               let msgData = Data(base64Encoded: msgB64),
-                              let privData = Data(hexString: session.sessionPrivateKeyHex),
-                              let peerPubData = Data(hexString: fromHex),
+                              let privData = Data(tcHex: session.sessionPrivateKeyHex),
+                              let peerPubData = Data(tcHex: fromHex),
                               let decrypted = try? NaClBox.open(combined: msgData, ourPrivateKey: privData, theirPublicKey: peerPubData),
                               let rpc = try? JSONSerialization.jsonObject(with: decrypted) as? [String: Any] else {
                             continue
                         }
-                        await self?.handleRPC(rpc, session: session)
+                        self?.handleRPC(rpc, session: session)
                     }
                 } catch {
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
@@ -284,8 +285,8 @@ final class TonConnectService: ObservableObject {
         fromPublicKeyHex: String,
         toClientIdHex: String
     ) async throws {
-        guard let privData = Data(hexString: fromPrivateKeyHex),
-              let peerPubData = Data(hexString: toClientIdHex) else {
+        guard let privData = Data(tcHex: fromPrivateKeyHex),
+              let peerPubData = Data(tcHex: toClientIdHex) else {
             throw NSError(domain: "com.gllit.tonconnect", code: -1)
         }
         let sealed = try NaClBox.seal(plaintext: plainData, ourPrivateKey: privData, theirPublicKey: peerPubData)
@@ -503,5 +504,21 @@ private enum NaClBox {
             addCarry = sum >> 8
         }
         return out
+    }
+}
+
+private extension Data {
+    init?(tcHex: String) {
+        let clean = tcHex.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard clean.count % 2 == 0 else { return nil }
+        var data = Data(capacity: clean.count / 2)
+        var idx = clean.startIndex
+        while idx < clean.endIndex {
+            let next = clean.index(idx, offsetBy: 2)
+            guard let byte = UInt8(clean[idx..<next], radix: 16) else { return nil }
+            data.append(byte)
+            idx = next
+        }
+        self = data
     }
 }
