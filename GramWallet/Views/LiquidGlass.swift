@@ -47,35 +47,41 @@ struct StretchyGlassCircleButton: View {
     var body: some View {
         let isDark = colorScheme == .dark
         ZStack {
-            // Pure iPhone SDK clear glass (zero opaque tint)
+            // Truly transparent clear glass (no muddy gray fill)
             Circle()
-                .fill(Color.clear)
-                .background(AppleSystemBlur())
-                .clipShape(Circle())
+                .fill(isDark ? Color.white.opacity(isPressed ? 0.12 : 0.05) : Color.black.opacity(isPressed ? 0.08 : 0.035))
+                .overlay(
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(isDark ? 0.14 : 0.55),
+                                    Color.clear
+                                ],
+                                startPoint: .top,
+                                endPoint: .center
+                            )
+                        )
+                )
                 .overlay(
                     Circle()
                         .strokeBorder(
                             LinearGradient(
                                 stops: [
-                                    .init(color: .white.opacity(isDark ? 0.08 : 0.35), location: 0.0),
-                                    .init(color: .white.opacity(isDark ? 0.35 : 0.95), location: 0.5),
-                                    .init(color: .white.opacity(isDark ? 0.08 : 0.35), location: 1.0)
+                                    .init(color: isDark ? .white.opacity(0.32) : .white.opacity(0.9), location: 0.0),
+                                    .init(color: isDark ? .white.opacity(0.08) : .black.opacity(0.10), location: 1.0)
                                 ],
-                                startPoint: .leading,
-                                endPoint: .trailing
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
                             ),
-                            lineWidth: 0.75
+                            lineWidth: 0.9
                         )
                 )
-                .shadow(color: .black.opacity(isDark ? 0.35 : 0.05), radius: 8, y: 3)
+                .shadow(color: .black.opacity(isDark ? 0.45 : 0.06), radius: 10, y: 4)
 
             if isPressed {
                 Circle()
-                    .fill(Color.white.opacity(isDark ? 0.08 : 0.16))
-                    .overlay(
-                        Circle()
-                            .strokeBorder(Color.white.opacity(isDark ? 0.45 : 0.95), lineWidth: 1.0)
-                    )
+                    .strokeBorder(isDark ? Color.white.opacity(0.55) : Color.black.opacity(0.22), lineWidth: 1.2)
                     .transition(.opacity)
             }
 
@@ -137,16 +143,14 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
                         .shadow(color: .black.opacity(0.16), radius: 12, y: 5)
                 } else {
                     Capsule()
-                        .fill(Color.white.opacity(configuration.isPressed ? (isDark ? 0.16 : 0.55) : (isDark ? 0.04 : 0.22)))
-                        .background(AppleSystemBlur())
-                        .clipShape(Capsule())
+                        .fill(isDark ? Color.white.opacity(configuration.isPressed ? 0.14 : 0.06) : Color.black.opacity(configuration.isPressed ? 0.09 : 0.04))
                         .overlay(
                             Capsule()
                                 .strokeBorder(
                                     LinearGradient(
                                         colors: [
-                                            .white.opacity(isDark ? 0.38 : 0.92),
-                                            .black.opacity(isDark ? 0.14 : 0.07)
+                                            isDark ? .white.opacity(0.32) : .white.opacity(0.9),
+                                            isDark ? .white.opacity(0.08) : .black.opacity(0.10)
                                         ],
                                         startPoint: .top,
                                         endPoint: .bottom
@@ -154,7 +158,7 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
                                     lineWidth: 0.85
                                 )
                         )
-                        .shadow(color: .black.opacity(isDark ? 0.35 : 0.06), radius: 10, y: 4)
+                        .shadow(color: .black.opacity(isDark ? 0.35 : 0.05), radius: 8, y: 3)
                 }
             }
             .animation(.spring(response: 0.30, dampingFraction: 0.48), value: configuration.isPressed)
@@ -580,6 +584,89 @@ struct WalletRevealOverlay: View {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
                 onFinish()
+            }
+        }
+    }
+}
+
+/// Swap "Coming Soon" animated modal with GLLIT logo.
+struct SwapComingSoonView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var pulse = false
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        NavigationStack {
+            ZStack {
+                (isDark ? Color.black : Color(.systemGroupedBackground)).ignoresSafeArea()
+
+                VStack(spacing: 24) {
+                    Spacer()
+
+                    ZStack {
+                        Circle()
+                            .stroke(Color.primary.opacity(0.08), lineWidth: 1.5)
+                            .frame(width: 148, height: 148)
+                            .scaleEffect(pulse ? 1.15 : 0.95)
+                            .opacity(pulse ? 0.2 : 0.7)
+
+                        Circle()
+                            .stroke(Color.primary.opacity(0.14), lineWidth: 1.5)
+                            .frame(width: 112, height: 112)
+                            .scaleEffect(pulse ? 1.08 : 0.98)
+
+                        Image("gllit_symbol")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 68, height: 68)
+                            .scaleEffect(pulse ? 1.06 : 0.96)
+                    }
+
+                    VStack(spacing: 8) {
+                        Text("GLLIT Swap")
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+
+                        Text("Coming Soon")
+                            .font(.system(.title3, design: .rounded, weight: .semibold))
+                            .foregroundStyle(.secondary)
+
+                        Text("Мгновенный обмен TON, GRAM, USDT и NOT прямо внутри кошелька.")
+                            .font(.system(.footnote, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 36)
+                            .padding(.top, 4)
+                    }
+
+                    Spacer()
+
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Понятно")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(isDark ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 28)
+                }
+            }
+            .navigationTitle("Swap")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Закрыть") { dismiss() }
+                }
+            }
+            .onAppear {
+                withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
+                    pulse = true
+                }
             }
         }
     }

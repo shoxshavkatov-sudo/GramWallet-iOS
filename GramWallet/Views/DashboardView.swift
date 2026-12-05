@@ -23,6 +23,14 @@ enum AppTab: Hashable, CaseIterable {
     }
 }
 
+struct LegalSheetItem: Identifiable {
+    let id = UUID()
+    let title: String
+    let icon: String
+    let iconColor: Color
+    let items: [(String, String)]
+}
+
 struct DashboardView: View {
     @EnvironmentObject var viewModel: WalletViewModel
     @EnvironmentObject var lockManager: AppLockManager
@@ -30,10 +38,10 @@ struct DashboardView: View {
     @State private var selectedTab: AppTab = .wallet
     @State private var showSend = false
     @State private var showReceive = false
+    @State private var showSwap = false
     @State private var showSeed = false
     @State private var showSetPin = false
-    @State private var showPasteTonConnect = false
-    @State private var tonConnectLinkInput = ""
+    @State private var selectedLegal: LegalSheetItem?
     @State private var showAddSeedBackup = false
     @State private var showImportWallet = false
     @State private var selectedAsset: WalletAssetItem?
@@ -43,6 +51,8 @@ struct DashboardView: View {
     @State private var hideBalance = false
     @State private var displayCurrency = 0 // 0 = USD, 1 = TON, 2 = GRAM
     @State private var sparkleTrigger = 0
+    @State private var appeared = false
+    @State private var livePulse = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.light.rawValue
 
@@ -88,8 +98,26 @@ struct DashboardView: View {
         .sheet(isPresented: $showReceive) {
             ReceiveView()
         }
+        .sheet(isPresented: $showSwap) {
+            SwapComingSoonView()
+        }
         .sheet(isPresented: $showSeed) {
             SeedPhraseView()
+        }
+        .sheet(item: $selectedLegal) { legal in
+            NavigationStack {
+                LegalInfoView(
+                    title: legal.title,
+                    icon: legal.icon,
+                    iconColor: legal.iconColor,
+                    items: legal.items
+                )
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Закрыть") { selectedLegal = nil }
+                    }
+                }
+            }
         }
         .sheet(isPresented: $showAddSeedBackup) {
             addWalletSeedSheet
@@ -100,60 +128,6 @@ struct DashboardView: View {
         .sheet(isPresented: $showSetPin) {
             LockScreenView(lockManager: lockManager, isSettingNewPin: true) { pin in
                 lockManager.setPin(pin)
-            }
-        }
-        .sheet(isPresented: $showPasteTonConnect) {
-            NavigationStack {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("В Telegram Mini Apps сторонние (не из App Store) кошельки не отображаются в общем списке, но вы можете скопировать ссылку TON Connect (tc://...) в боте и вставить её сюда:")
-                        .font(.system(.footnote, design: .rounded))
-                        .foregroundStyle(.secondary)
-
-                    TextField("tc://?v=2&...", text: $tonConnectLinkInput)
-                        .font(.system(.subheadline, design: .monospaced))
-                        .padding(14)
-                        .background(rowBg)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-
-                    Button {
-                        if let pasted = UIPasteboard.general.string {
-                            tonConnectLinkInput = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
-                        }
-                    } label: {
-                        Label("Вставить из буфера", systemImage: "doc.on.clipboard")
-                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 46)
-                    }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
-
-                    Button {
-                        if let url = URL(string: tonConnectLinkInput.trimmingCharacters(in: .whitespacesAndNewlines)) {
-                            showPasteTonConnect = false
-                            viewModel.handleIncomingURL(url)
-                        }
-                    } label: {
-                        Text("Подключить")
-                            .font(.system(.headline, design: .rounded))
-                            .foregroundStyle(colorScheme == .dark ? .black : .white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                    }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
-                    .disabled(tonConnectLinkInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                    Spacer()
-                }
-                .padding()
-                .background(screenBg.ignoresSafeArea())
-                .navigationTitle("Подключить dApp / Бот")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Закрыть") { showPasteTonConnect = false }
-                    }
-                }
             }
         }
         .sheet(item: $selectedAsset) { asset in
@@ -248,7 +222,7 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    // Header with transparent SVG GLLIT logo + Theme toggle (no key button)
+                    // Header with transparent SVG GLLIT logo + Sleek Title + Theme toggle
                     HStack(spacing: 10) {
                         Button {
                             sparkleTrigger += 1
@@ -260,22 +234,27 @@ struct DashboardView: View {
                                 Image("gllit_symbol")
                                     .resizable()
                                     .scaledToFit()
-                                    .frame(width: 32, height: 32)
+                                    .frame(width: 28, height: 28)
                                 SparkleBurstView(trigger: sparkleTrigger)
                             }
                         }
                         .buttonStyle(.plain)
 
-                        Text("GLLIT WALLET")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundStyle(.primary)
+                        HStack(spacing: 5) {
+                            Text("GLLIT")
+                                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.primary)
+                            Text("Wallet")
+                                .font(.system(size: 22, weight: .regular, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
 
                         Spacer()
 
                         StretchyGlassCircleButton(
                             icon: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill",
-                            size: 40,
-                            iconSize: 16
+                            size: 38,
+                            iconSize: 15
                         ) {
                             withAnimation(.easeInOut(duration: 0.25)) {
                                 let isCurrentlyDark = appThemeRaw == AppTheme.dark.rawValue
@@ -303,20 +282,27 @@ struct DashboardView: View {
                             }
                         }
                     )
+                    .offset(y: appeared ? 0 : 14)
+                    .opacity(appeared ? 1 : 0)
 
-                    // Stretchy iOS 27 Glass Action Buttons
-                    HStack(spacing: 28) {
+                    // 4 Stretchy Glass Action Buttons (Отправить, Получить, Swap, QR-код)
+                    HStack(spacing: 18) {
                         appleActionButton(title: "Отправить", icon: "arrow.up") {
                             showSend = true
                         }
                         appleActionButton(title: "Получить", icon: "arrow.down") {
                             showReceive = true
                         }
+                        appleActionButton(title: "Swap", icon: "arrow.triangle.2.circlepath") {
+                            showSwap = true
+                        }
                         appleActionButton(title: "QR-код", icon: "qrcode") {
                             showReceive = true
                         }
                     }
                     .padding(.vertical, 2)
+                    .offset(y: appeared ? 0 : 18)
+                    .opacity(appeared ? 1 : 0)
 
                     if let banner = viewModel.statusBanner {
                         Text(banner)
@@ -338,25 +324,29 @@ struct DashboardView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
 
-                    // Real TON Assets (individual interactive glass cards)
-                    VStack(alignment: .leading, spacing: 10) {
+                    // Real TON Assets (unified sleek card with halo logos & animations)
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Активы")
-                                .font(.footnote.weight(.semibold))
+                                .font(.system(.footnote, design: .rounded, weight: .semibold))
                                 .foregroundStyle(.secondary)
                                 .textCase(.uppercase)
                             Spacer()
-                            HStack(spacing: 4) {
-                                Circle().fill(Color.green).frame(width: 6, height: 6)
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(Color.green)
+                                    .frame(width: 6, height: 6)
+                                    .scaleEffect(livePulse ? 1.35 : 0.9)
+                                    .opacity(livePulse ? 0.6 : 1.0)
                                 Text("LIVE")
-                                    .font(.caption2.weight(.semibold))
+                                    .font(.system(.caption2, design: .rounded, weight: .bold))
                                     .foregroundStyle(.secondary)
                             }
                         }
                         .padding(.horizontal, 4)
 
-                        VStack(spacing: 10) {
-                            ForEach(assetItems) { item in
+                        VStack(spacing: 0) {
+                            ForEach(Array(assetItems.enumerated()), id: \.element.id) { idx, item in
                                 Button {
                                     if hapticsEnabled {
                                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -366,15 +356,35 @@ struct DashboardView: View {
                                     assetCardRow(item)
                                 }
                                 .buttonStyle(.plain)
+
+                                if idx < assetItems.count - 1 {
+                                    Divider().padding(.leading, 68)
+                                }
                             }
                         }
+                        .background(rowBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.04), lineWidth: 0.7)
+                        )
                     }
+                    .offset(y: appeared ? 0 : 22)
+                    .opacity(appeared ? 1 : 0)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
             }
             .background(screenBg.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .onAppear {
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
+                    appeared = true
+                }
+                withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {
+                    livePulse = true
+                }
+            }
             .refreshable {
                 await viewModel.refresh()
             }
@@ -532,21 +542,6 @@ struct DashboardView: View {
                             ?? (viewModel.overview?.isConnected == true ? "Онлайн" : "...")
                     )
                     iosSettingsRow(icon: "cpu", color: .indigo, title: "Смарт-контракт", detail: "Wallet v4R2")
-
-                    Button {
-                        tonConnectLinkInput = ""
-                        showPasteTonConnect = true
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "link", color: .cyan)
-                            Text("Подключить к боту / dApp (tc://)")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
                 }
                 .listRowBackground(rowBg)
 
@@ -614,8 +609,8 @@ struct DashboardView: View {
                 .listRowBackground(rowBg)
 
                 Section("Правовая информация") {
-                    NavigationLink {
-                        LegalInfoView(
+                    Button {
+                        selectedLegal = LegalSheetItem(
                             title: "Используйте ответственно",
                             icon: "exclamationmark.shield.fill",
                             iconColor: .orange,
@@ -625,11 +620,16 @@ struct DashboardView: View {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "exclamationmark.shield.fill", color: .orange)
                             Text("Используйте ответственно")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
                     }
 
-                    NavigationLink {
-                        LegalInfoView(
+                    Button {
+                        selectedLegal = LegalSheetItem(
                             title: "Условия использования",
                             icon: "doc.text.fill",
                             iconColor: .blue,
@@ -639,11 +639,16 @@ struct DashboardView: View {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "doc.text.fill", color: .blue)
                             Text("Условия использования")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
                     }
 
-                    NavigationLink {
-                        LegalInfoView(
+                    Button {
+                        selectedLegal = LegalSheetItem(
                             title: "Политика конфиденциальности",
                             icon: "hand.raised.fill",
                             iconColor: .purple,
@@ -653,6 +658,11 @@ struct DashboardView: View {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "hand.raised.fill", color: .purple)
                             Text("Политика конфиденциальности")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
                     }
                 }
@@ -837,11 +847,16 @@ struct DashboardView: View {
 
     private func assetCardRow(_ item: WalletAssetItem) -> some View {
         HStack(spacing: 12) {
-            Image(item.imageName)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 42, height: 42)
-                .clipShape(Circle())
+            ZStack {
+                Circle()
+                    .fill(Color.primary.opacity(0.05))
+                    .frame(width: 44, height: 44)
+                Image(item.imageName)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 36, height: 36)
+                    .clipShape(Circle())
+            }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
@@ -851,18 +866,18 @@ struct DashboardView: View {
                 HStack(spacing: 6) {
                     if item.rate.usdPrice > 0 {
                         Text(item.rate.usdPrice < 0.01 ? String(format: "$%.5f", item.rate.usdPrice) : String(format: "$%.3f", item.rate.usdPrice))
-                            .font(.caption)
+                            .font(.system(.caption, design: .rounded))
                             .foregroundStyle(.secondary)
                     } else {
                         Text(item.symbol)
-                            .font(.caption)
+                            .font(.system(.caption, design: .rounded))
                             .foregroundStyle(.secondary)
                     }
 
                     if let diff = item.rate.diff24h, !diff.isEmpty {
                         let isPositive = diff.hasPrefix("+")
                         Text(diff)
-                            .font(.caption2.weight(.bold))
+                            .font(.system(.caption2, design: .rounded, weight: .bold))
                             .foregroundStyle(isPositive ? .green : .red)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -880,7 +895,7 @@ struct DashboardView: View {
                     .foregroundStyle(.primary)
                 if item.rate.usdPrice > 0 {
                     Text(String(format: "$%.2f", item.amount * item.rate.usdPrice))
-                        .font(.caption.monospacedDigit())
+                        .font(.system(.caption, design: .rounded).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
             }
@@ -890,13 +905,8 @@ struct DashboardView: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(rowBg)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.04), lineWidth: 0.7)
-        )
+        .padding(.vertical, 11)
+        .contentShape(Rectangle())
     }
 
     private func assetRow(imageName: String, name: String, symbol: String, amount: Double, decimals: Int, rate: AssetRate) -> some View {
