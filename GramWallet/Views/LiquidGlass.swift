@@ -8,11 +8,11 @@ struct LiquidGlassRim: View {
     private var rimGradient: LinearGradient {
         LinearGradient(
             stops: [
-                .init(color: .white.opacity(0.04), location: 0.0),
-                .init(color: .white.opacity(0.16), location: 0.20),
-                .init(color: .white.opacity(0.28), location: 0.50),
-                .init(color: .white.opacity(0.16), location: 0.80),
-                .init(color: .white.opacity(0.04), location: 1.0)
+                .init(color: .white.opacity(0.05), location: 0.0),
+                .init(color: .white.opacity(0.18), location: 0.20),
+                .init(color: .white.opacity(0.32), location: 0.50),
+                .init(color: .white.opacity(0.18), location: 0.80),
+                .init(color: .white.opacity(0.05), location: 1.0)
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
@@ -52,6 +52,87 @@ struct LiquidGlassCardModifier: ViewModifier {
 extension View {
     func liquidGlassCard(cornerRadius: CGFloat = 22) -> some View {
         modifier(LiquidGlassCardModifier(cornerRadius: cornerRadius))
+    }
+}
+
+/// Interactive 3D tiltable Liquid Glass Card (Telegram Wallet / iOS 26 style).
+struct LiquidGlass3DCard<Content: View>: View {
+    @State private var dragOffset: CGSize = .zero
+    let content: () -> Content
+
+    init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    private var tiltX: Double {
+        Double(-dragOffset.height / 14).clamped(to: -12...12)
+    }
+
+    private var tiltY: Double {
+        Double(dragOffset.width / 14).clamped(to: -12...12)
+    }
+
+    var body: some View {
+        content()
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(white: 0.14),
+                                    Color(white: 0.06),
+                                    Color(white: 0.03)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+
+                    // Dynamic specular sheen that moves with 3D tilt
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(
+                            RadialGradient(
+                                colors: [
+                                    Color.white.opacity(0.16),
+                                    Color.white.opacity(0.03),
+                                    Color.clear
+                                ],
+                                center: UnitPoint(
+                                    x: 0.5 + (dragOffset.width / 320).clamped(to: -0.35...0.35),
+                                    y: 0.25 + (dragOffset.height / 320).clamped(to: -0.25...0.25)
+                                ),
+                                startRadius: 10,
+                                endRadius: 240
+                            )
+                        )
+
+                    LiquidGlassRim(cornerRadius: 26)
+                }
+                .shadow(color: .white.opacity(0.05), radius: 16, y: -2)
+                .shadow(color: .black.opacity(0.8), radius: 24, y: 12)
+            }
+            .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.65)
+            .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.65)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.72)) {
+                            dragOffset = value.translation
+                        }
+                    }
+                    .onEnded { _ in
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) {
+                            dragOffset = .zero
+                        }
+                    }
+            )
+    }
+}
+
+private extension Comparable {
+    func clamped(to range: ClosedRange<Self>) -> Self {
+        min(max(self, range.lowerBound), range.upperBound)
     }
 }
 
@@ -110,10 +191,11 @@ struct LiquidGlassCircleButtonStyle: ButtonStyle {
     }
 }
 
-/// Floating Liquid Glass Tab Bar with sliding droplet lens (from tabbar.html).
+/// Floating Liquid Glass Tab Bar with sliding & stretching droplet lens (from tabbar.html).
 struct LiquidGlassTabBar: View {
     @Binding var selectedTab: Int
     @Namespace private var lensNamespace
+    @State private var isStretching = false
 
     private let tabs: [(title: String, icon: String)] = [
         ("Кошелёк", "wallet.pass.fill"),
@@ -126,8 +208,15 @@ struct LiquidGlassTabBar: View {
             ForEach(0..<tabs.count, id: \.self) { index in
                 let isSelected = selectedTab == index
                 Button {
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.68)) {
+                    guard selectedTab != index else { return }
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.64)) {
+                        isStretching = true
                         selectedTab = index
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
+                            isStretching = false
+                        }
                     }
                 } label: {
                     VStack(spacing: 4) {
@@ -136,25 +225,32 @@ struct LiquidGlassTabBar: View {
                         Text(tabs[index].title)
                             .font(.system(size: 11, weight: .semibold))
                     }
-                    .foregroundStyle(isSelected ? .white : Color.white.opacity(0.52))
+                    .foregroundStyle(isSelected ? .white : Color.white.opacity(0.50))
                     .frame(maxWidth: .infinity)
                     .frame(height: 54)
                     .background {
                         if isSelected {
                             Capsule()
-                                .fill(Color.white.opacity(0.14))
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color.white.opacity(0.22), Color.white.opacity(0.09)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
                                 .overlay(
                                     Capsule()
                                         .strokeBorder(
                                             LinearGradient(
-                                                colors: [.white.opacity(0.45), .white.opacity(0.08)],
+                                                colors: [.white.opacity(0.55), .white.opacity(0.10)],
                                                 startPoint: .top,
                                                 endPoint: .bottom
                                             ),
-                                            lineWidth: 1
+                                            lineWidth: 1.1
                                         )
                                 )
-                                .shadow(color: .white.opacity(0.12), radius: 8, y: 0)
+                                .shadow(color: .white.opacity(0.14), radius: 10, y: 0)
+                                .scaleEffect(x: isStretching ? 1.12 : 1.0, y: isStretching ? 0.94 : 1.0)
                                 .matchedGeometryEffect(id: "liquidLens", in: lensNamespace)
                         }
                     }
@@ -166,19 +262,19 @@ struct LiquidGlassTabBar: View {
         .background {
             Capsule()
                 .fill(.ultraThinMaterial)
-                .overlay(Capsule().fill(Color.black.opacity(0.38)))
+                .overlay(Capsule().fill(Color.black.opacity(0.45)))
                 .overlay(
                     Capsule()
                         .strokeBorder(
                             LinearGradient(
-                                colors: [.white.opacity(0.24), .white.opacity(0.05)],
+                                colors: [.white.opacity(0.28), .white.opacity(0.06)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             ),
                             lineWidth: 1
                         )
                 )
-                .shadow(color: .black.opacity(0.75), radius: 22, y: 10)
+                .shadow(color: .black.opacity(0.82), radius: 24, y: 12)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 6)

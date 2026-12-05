@@ -40,6 +40,23 @@ final class WalletViewModel: ObservableObject {
         isLoading = false
     }
 
+    func generatePendingMnemonic() -> [String]? {
+        errorMessage = nil
+        do {
+            return try TonMnemonic.generate()
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    func confirmCreatedWallet(words: [String]) async {
+        isLoading = true
+        errorMessage = nil
+        await restore(words: words, saveToKeychain: true)
+        isLoading = false
+    }
+
     func importWallet(phrase: String) async {
         isLoading = true
         errorMessage = nil

@@ -8,12 +8,12 @@ struct DashboardView: View {
     @State private var showReceive = false
     @State private var showSeed = false
     @State private var copiedAddress = false
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.black.ignoresSafeArea()
 
-            // Subtle ambient highlight for Liquid Glass depth
             Circle()
                 .fill(Color.white.opacity(0.06))
                 .frame(width: 280, height: 280)
@@ -53,44 +53,69 @@ struct DashboardView: View {
                 VStack(spacing: 20) {
                     networkBadge
 
-                    // Hero Balance Card
-                    VStack(spacing: 10) {
-                        Text("ОБЩИЙ БАЛАНС")
-                            .font(.caption.weight(.semibold))
-                            .tracking(1.1)
-                            .foregroundStyle(Color.white.opacity(0.48))
-
-                        Text(String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0))
-                            .font(.system(size: 42, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-
-                        Text(String(format: "%.4f TON", viewModel.overview?.tonBalance ?? 0))
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Color.white.opacity(0.75))
-
-                        Button {
-                            UIPasteboard.general.string = viewModel.friendlyAddress
-                            copiedAddress = true
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                                copiedAddress = false
+                    // Interactive 3D Tiltable Card (Telegram Wallet / Liquid Glass style)
+                    LiquidGlass3DCard {
+                        VStack(alignment: .leading, spacing: 18) {
+                            HStack {
+                                HStack(spacing: 8) {
+                                    Image("gllit_logo")
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 28, height: 28)
+                                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    Text("GLLIT WALLET")
+                                        .font(.caption.weight(.bold))
+                                        .tracking(1.1)
+                                        .foregroundStyle(Color.white.opacity(0.85))
+                                }
+                                Spacer()
+                                Text("TON v4R2")
+                                    .font(.caption2.weight(.semibold).monospaced())
+                                    .foregroundStyle(Color.white.opacity(0.55))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.white.opacity(0.08))
+                                    .clipShape(Capsule())
                             }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Text(copiedAddress ? "Скопировано!" : shortAddress(viewModel.friendlyAddress))
-                                    .font(.caption.monospaced())
-                                Image(systemName: copiedAddress ? "checkmark" : "doc.on.doc")
-                                    .font(.caption2)
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0))
+                                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                Text(String(format: "%.4f TON  ·  %.2f GRAM", viewModel.overview?.tonBalance ?? 0, viewModel.overview?.gramBalance ?? 0))
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(Color.white.opacity(0.65))
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .foregroundStyle(copiedAddress ? .green : Color.white.opacity(0.8))
+
+                            HStack {
+                                Button {
+                                    UIPasteboard.general.string = viewModel.friendlyAddress
+                                    copiedAddress = true
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                        copiedAddress = false
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Text(copiedAddress ? "Скопировано!" : shortAddress(viewModel.friendlyAddress))
+                                            .font(.caption.monospaced())
+                                        Image(systemName: copiedAddress ? "checkmark" : "doc.on.doc")
+                                            .font(.caption2)
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .foregroundStyle(copiedAddress ? .green : Color.white.opacity(0.85))
+                                }
+                                .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
+
+                                Spacer()
+
+                                Image(systemName: "wave.3.right")
+                                    .font(.title3)
+                                    .foregroundStyle(Color.white.opacity(0.35))
+                            }
                         }
-                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
-                        .padding(.top, 4)
+                        .padding(20)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
-                    .liquidGlassCard(cornerRadius: 26)
 
                     // Circular Liquid Glass Action Buttons
                     HStack(spacing: 22) {
@@ -273,71 +298,111 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Tab 2: Settings
+    // MARK: - Tab 2: Settings (iPhone Settings style)
     private var settingsTab: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    VStack(spacing: 0) {
-                        settingsRow(title: "Сеть", value: "TON Mainnet", valueColor: .green)
-                        Divider().background(Color.white.opacity(0.08))
-                        settingsRow(
-                            title: "Статус узла",
-                            value: viewModel.overview?.masterchainSeqno.map { "Подключено · #\($0)" }
-                                ?? (viewModel.overview?.isConnected == true ? "Подключено" : "Проверка..."),
-                            valueColor: viewModel.overview?.isConnected == true ? .green : .secondary
-                        )
-                        Divider().background(Color.white.opacity(0.08))
-                        settingsRow(title: "Контракт", value: "Wallet v4R2", valueColor: .secondary)
-                    }
-                    .liquidGlassCard(cornerRadius: 22)
+            List {
+                // Header Profile Cell (like Apple ID in iPhone Settings)
+                Section {
+                    HStack(spacing: 14) {
+                        Image("gllit_logo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 54, height: 54)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(LiquidGlassRim(cornerRadius: 14))
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Адрес (UQ...)")
-                            .font(.caption)
-                            .foregroundStyle(Color.white.opacity(0.5))
-                        Text(viewModel.friendlyAddress)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.white)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("GLLIT WALLET")
+                                .font(.headline.weight(.semibold))
+                                .foregroundStyle(.white)
+                            Text(shortAddress(viewModel.friendlyAddress))
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "doc.on.doc")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .liquidGlassCard(cornerRadius: 22)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
                     .onTapGesture {
                         UIPasteboard.general.string = viewModel.friendlyAddress
-                    }
-
-                    VStack(spacing: 12) {
-                        Button {
-                            showSeed = true
-                        } label: {
-                            Label("Показать 24 слова", systemImage: "key.fill")
-                                .fontWeight(.semibold)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 50)
-                                .foregroundStyle(.white)
-                        }
-                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
-
-                        Button {
-                            viewModel.logout()
-                        } label: {
-                            Label("Выйти из кошелька", systemImage: "rectangle.portrait.and.arrow.right")
-                                .fontWeight(.semibold)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 50)
-                                .foregroundStyle(.red)
-                        }
-                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
+                        copiedAddress = true
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 96)
+                .listRowBackground(Color(white: 0.11))
+
+                Section("Блокчейн и сеть") {
+                    iosSettingsRow(
+                        icon: "globe",
+                        color: .green,
+                        title: "Сеть",
+                        detail: "TON Mainnet"
+                    )
+                    iosSettingsRow(
+                        icon: "antenna.radiowaves.left.and.right",
+                        color: .blue,
+                        title: "Статус узла",
+                        detail: viewModel.overview?.masterchainSeqno.map { "#\($0)" }
+                            ?? (viewModel.overview?.isConnected == true ? "Онлайн" : "...")
+                    )
+                    iosSettingsRow(
+                        icon: "cpu",
+                        color: .indigo,
+                        title: "Смарт-контракт",
+                        detail: "Wallet v4R2"
+                    )
+                }
+                .listRowBackground(Color(white: 0.11))
+
+                Section("Безопасность и интерфейс") {
+                    Button {
+                        showSeed = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "key.fill", color: .orange)
+                            Text("Секретная фраза (24 слова)")
+                                .foregroundStyle(.white)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+
+                    Toggle(isOn: $hapticsEnabled) {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "iphone.radiowaves.left.and.right", color: .purple)
+                            Text("Тактильный отклик")
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .tint(.green)
+                }
+                .listRowBackground(Color(white: 0.11))
+
+                Section {
+                    Button(role: .destructive) {
+                        viewModel.logout()
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "rectangle.portrait.and.arrow.right", color: .red)
+                            Text("Выйти из кошелька")
+                                .foregroundStyle(.red)
+                        }
+                    }
+                }
+                .listRowBackground(Color(white: 0.11))
             }
+            .scrollContentBackground(.hidden)
             .background(Color.black.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) {
+                Color.clear.frame(height: 84)
+            }
             .navigationTitle("Настройки")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
         }
     }
 
@@ -428,17 +493,26 @@ struct DashboardView: View {
         .padding(.vertical, 12)
     }
 
-    private func settingsRow(title: String, value: String, valueColor: Color) -> some View {
-        HStack {
+    private func iosIconBadge(icon: String, color: Color) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(color)
+                .frame(width: 29, height: 29)
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+        }
+    }
+
+    private func iosSettingsRow(icon: String, color: Color, title: String, detail: String) -> some View {
+        HStack(spacing: 12) {
+            iosIconBadge(icon: icon, color: color)
             Text(title)
                 .foregroundStyle(.white)
             Spacer()
-            Text(value)
-                .foregroundStyle(valueColor)
+            Text(detail)
+                .foregroundStyle(.secondary)
         }
-        .font(.subheadline)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
     }
 
     private func shortAddress(_ addr: String) -> String {
