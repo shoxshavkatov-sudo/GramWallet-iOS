@@ -121,12 +121,7 @@ struct DashboardView: View {
                             }
                         } label: {
                             ZStack {
-                                Image("gllit_logo")
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 36, height: 36)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                                GLLITSparkleLogo(size: 32, color: .primary, animated: true)
                                 SparkleBurstView(trigger: sparkleTrigger)
                             }
                         }
@@ -146,22 +141,20 @@ struct DashboardView: View {
                         } label: {
                             Image(systemName: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill")
                                 .font(.system(size: 15, weight: .semibold))
-                                .frame(width: 24, height: 24)
+                                .foregroundStyle(.primary)
+                                .frame(width: 38, height: 38)
                         }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.circle)
-                        .tint(.primary)
+                        .buttonStyle(LiquidGlassCircleButtonStyle())
 
                         Button {
                             showSeed = true
                         } label: {
                             Image(systemName: "key.fill")
                                 .font(.system(size: 15, weight: .semibold))
-                                .frame(width: 24, height: 24)
+                                .foregroundStyle(.primary)
+                                .frame(width: 38, height: 38)
                         }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.circle)
-                        .tint(.primary)
+                        .buttonStyle(LiquidGlassCircleButtonStyle())
                     }
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
@@ -587,12 +580,10 @@ struct DashboardView: View {
             Button(action: action) {
                 Image(systemName: icon)
                     .font(.title3.weight(.semibold))
-                    .frame(width: 36, height: 36)
+                    .foregroundStyle(.primary)
+                    .frame(width: 58, height: 58)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .controlSize(.large)
-            .tint(.primary)
+            .buttonStyle(LiquidGlassCircleButtonStyle())
 
             Text(title)
                 .font(.caption.weight(.medium))

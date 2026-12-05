@@ -16,11 +16,7 @@ struct ReceiveView: View {
 
                 VStack(spacing: 16) {
                     HStack(spacing: 8) {
-                        Image("gllit_logo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 24, height: 24)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        GLLITSparkleLogo(size: 24, color: .primary, animated: true)
                         Text(viewModel.activeWalletName)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
