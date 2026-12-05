@@ -20,17 +20,18 @@ struct OnboardingView: View {
                     Circle()
                         .fill(
                             LinearGradient(
-                                colors: [tgBlue.opacity(0.30), tgBlue.opacity(0.08)],
+                                colors: [tgBlue.opacity(0.28), tgBlue.opacity(0.06)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
-                        .frame(width: 118, height: 118)
-                    Image(systemName: "diamond.fill")
+                        .frame(width: 124, height: 124)
+
+                    Image("gram_logo")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 56, height: 56)
-                        .foregroundStyle(tgBlue)
+                        .frame(width: 82, height: 82)
+                        .clipShape(Circle())
                 }
 
                 VStack(spacing: 10) {
