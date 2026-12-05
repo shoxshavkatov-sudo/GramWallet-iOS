@@ -1,0 +1,6 @@
+.DS_Store
+build/
+GramCore/.build/
+GramCore/.swiftpm/
+*.xcuserstate
+xcuserdata/

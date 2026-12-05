@@ -1,0 +1,49 @@
+name: Build GramWallet IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build unsigned IPA
+        run: |
+          rm -rf build
+          mkdir -p build/Payload
+          xcodebuild \
+            -project GramWallet.xcodeproj \
+            -scheme GramWallet \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/GramWallet.app build/Payload/
+          (cd build && zip -qry GramWallet.ipa Payload)
+          ls -lh build/GramWallet.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GramWallet-ipa
+          path: build/GramWallet.ipa

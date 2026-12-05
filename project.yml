@@ -1,0 +1,36 @@
+name: GramWallet
+options:
+  bundleIdPrefix: com.gramwallet
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  GramCore:
+    path: GramCore
+targets:
+  GramWallet:
+    type: application
+    platform: iOS
+    sources:
+      - path: GramWallet
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gramwallet.app
+        INFOPLIST_FILE: GramWallet/Info.plist
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+    dependencies:
+      - package: GramCore
+        product: GramCore
+schemes:
+  GramWallet:
+    build:
+      targets:
+        GramWallet: all
+    run:
+      config: Debug
+    archive:
+      config: Release
