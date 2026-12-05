@@ -5,25 +5,36 @@ struct LockScreenView: View {
     var isSettingNewPin: Bool = false
     var onPinSet: ((String) -> Void)? = nil
 
+    @EnvironmentObject var viewModel: WalletViewModel
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @State private var enteredPin = ""
+    @State private var firstPin = ""
+    @State private var isConfirming = false
     @State private var wrongShake = false
+    @State private var showResetAlert = false
 
     private var screenBg: Color {
         colorScheme == .dark ? .black : Color(.systemGroupedBackground)
     }
 
+    private var titleText: String {
+        if isSettingNewPin {
+            return isConfirming ? "Повторите PIN-код" : "Придумайте 4-значный PIN"
+        }
+        return "Введите PIN-код"
+    }
+
     var body: some View {
-        VStack(spacing: 28) {
+        VStack(spacing: 24) {
             Spacer()
 
             Image("gllit_symbol")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 64, height: 64)
+                .frame(width: 60, height: 60)
 
-            Text(isSettingNewPin ? "Придумайте 4-значный PIN" : "Введите PIN-код")
+            Text(titleText)
                 .font(.system(.title3, design: .rounded, weight: .bold))
                 .foregroundStyle(.primary)
 
@@ -83,10 +94,29 @@ struct LockScreenView: View {
                     }
                 }
             }
-            .padding(.bottom, 28)
+
+            if !isSettingNewPin {
+                Button("Забыли PIN? Сбросить") {
+                    showResetAlert = true
+                }
+                .font(.system(.footnote, design: .rounded, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 12)
+            } else {
+                Spacer().frame(height: 16)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(screenBg.ignoresSafeArea())
+        .alert("Сбросить PIN-код?", isPresented: $showResetAlert) {
+            Button("Отмена", role: .cancel) {}
+            Button("Сбросить и выйти", role: .destructive) {
+                lockManager.disableLock()
+                viewModel.logout()
+            }
+        } message: {
+            Text("Для безопасности при сбросе PIN-кода нужно будет заново войти по вашей 24-словной сид-фразе.")
+        }
         .onAppear {
             if !isSettingNewPin && lockManager.faceIDEnabled {
                 Task { await lockManager.authenticateWithBiometrics() }
@@ -103,8 +133,10 @@ struct LockScreenView: View {
                 .font(.system(size: 28, weight: .medium, design: .rounded))
                 .foregroundStyle(.primary)
                 .frame(width: 72, height: 72)
-                .background(AppleSystemBlur())
-                .clipShape(Circle())
+                .background(
+                    Circle()
+                        .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
+                )
                 .overlay(
                     Circle()
                         .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7)
@@ -119,21 +151,40 @@ struct LockScreenView: View {
 
         if enteredPin.count == 4 {
             if isSettingNewPin {
-                let code = enteredPin
-                onPinSet?(code)
-                dismiss()
+                if !isConfirming {
+                    firstPin = enteredPin
+                    enteredPin = ""
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                        isConfirming = true
+                    }
+                } else {
+                    if enteredPin == firstPin {
+                        let code = enteredPin
+                        onPinSet?(code)
+                        dismiss()
+                    } else {
+                        UINotificationFeedbackGenerator().notificationOccurred(.error)
+                        triggerShake()
+                        isConfirming = false
+                        firstPin = ""
+                    }
+                }
             } else {
                 if !lockManager.verifyPin(enteredPin) {
                     UINotificationFeedbackGenerator().notificationOccurred(.error)
-                    withAnimation(.spring(response: 0.12, dampingFraction: 0.2)) {
-                        wrongShake = true
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                        wrongShake = false
-                        enteredPin = ""
-                    }
+                    triggerShake()
                 }
             }
+        }
+    }
+
+    private func triggerShake() {
+        withAnimation(.spring(response: 0.12, dampingFraction: 0.2)) {
+            wrongShake = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            wrongShake = false
+            enteredPin = ""
         }
     }
 }

@@ -36,6 +36,7 @@ struct GramWalletApp: App {
 
                 if !lockManager.isUnlocked {
                     LockScreenView(lockManager: lockManager)
+                        .environmentObject(viewModel)
                         .transition(.opacity)
                         .zIndex(100)
                 }

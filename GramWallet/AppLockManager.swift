@@ -11,6 +11,7 @@ final class AppLockManager: ObservableObject {
 
     private static let service = "com.gllit.wallet.lock"
     private static let pinAccount = "passcode_4digit"
+    private static let fallbackKey = "gllit_pin_fallback_v1"
 
     init() {
         let hasPin = Self.readPin() != nil
@@ -39,7 +40,10 @@ final class AppLockManager: ObservableObject {
     }
 
     func verifyPin(_ pin: String) -> Bool {
-        guard let saved = Self.readPin() else { return true }
+        guard let saved = Self.readPin() else {
+            isUnlocked = true
+            return true
+        }
         if pin == saved {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                 isUnlocked = true
@@ -84,7 +88,12 @@ final class AppLockManager: ObservableObject {
             kSecValueData as String: Data(pin.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         ]
-        SecItemAdd(query as CFDictionary, nil)
+        let status = SecItemAdd(query as CFDictionary, nil)
+        if status != errSecSuccess {
+            UserDefaults.standard.set(pin, forKey: fallbackKey)
+        } else {
+            UserDefaults.standard.set(pin, forKey: fallbackKey)
+        }
     }
 
     private static func readPin() -> String? {
@@ -96,9 +105,16 @@ final class AppLockManager: ObservableObject {
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
         var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+           let data = result as? Data,
+           let str = String(data: data, encoding: .utf8),
+           str.count == 4 {
+            return str
+        }
+        if let fallback = UserDefaults.standard.string(forKey: fallbackKey), fallback.count == 4 {
+            return fallback
+        }
+        return nil
     }
 
     private static func deletePin() {
@@ -108,5 +124,6 @@ final class AppLockManager: ObservableObject {
             kSecAttrAccount as String: pinAccount
         ]
         SecItemDelete(query as CFDictionary)
+        UserDefaults.standard.removeObject(forKey: fallbackKey)
     }
 }
