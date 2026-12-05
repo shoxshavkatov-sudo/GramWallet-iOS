@@ -1,6 +1,5 @@
 import SwiftUI
 import GramCore
-import UnionTabView
 
 enum AppTab: Hashable, CaseIterable {
     case wallet
@@ -38,21 +37,31 @@ struct DashboardView: View {
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        UnionTabView(selection: $selectedTab, tabs: AppTab.allCases) {
-            walletTab
-                .unionTab(AppTab.wallet)
-            historyTab
-                .unionTab(AppTab.history)
-            settingsTab
-                .unionTab(AppTab.settings)
-        } item: { tab, isSelected in
-            VStack(spacing: 3) {
-                Image(systemName: tab.icon)
-                    .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
-                Text(tab.title)
-                    .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+        ZStack(alignment: .bottom) {
+            Group {
+                switch selectedTab {
+                case .wallet:
+                    walletTab
+                case .history:
+                    historyTab
+                case .settings:
+                    settingsTab
+                }
             }
-            .foregroundStyle(isSelected ? .white : .secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .bottom) {
+                Color.clear.frame(height: 74)
+            }
+
+            UnionGlassTabBar(selection: $selectedTab, tabs: AppTab.allCases) { tab, isSelected in
+                VStack(spacing: 3) {
+                    Image(systemName: tab.icon)
+                        .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+                    Text(tab.title)
+                        .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+                }
+                .foregroundStyle(isSelected ? .white : .secondary)
+            }
         }
         .sheet(isPresented: $showSend) {
             SendView()

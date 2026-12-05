@@ -6,9 +6,6 @@ options:
 packages:
   GramCore:
     path: GramCore
-  UnionTabView:
-    url: https://github.com/unionst/union-tab-view.git
-    branch: main
 targets:
   GLLITWallet:
     type: application
@@ -30,8 +27,6 @@ targets:
     dependencies:
       - package: GramCore
         product: GramCore
-      - package: UnionTabView
-        product: UnionTabView
 schemes:
   GLLITWallet:
     build:
