@@ -8,7 +8,7 @@ struct GramWalletApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(viewModel)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
         }
     }
 }

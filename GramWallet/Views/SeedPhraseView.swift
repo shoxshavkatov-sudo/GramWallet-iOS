@@ -24,12 +24,12 @@ struct SeedPhraseView: View {
                                     .frame(width: 24, alignment: .trailing)
                                 Text(word)
                                     .font(.subheadline.monospaced())
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(.primary)
                                 Spacer()
                             }
                             .padding(.vertical, 8)
                             .padding(.horizontal, 10)
-                            .background(Color.white.opacity(0.06))
+                            .background(Color.white)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
                     }
@@ -45,10 +45,9 @@ struct SeedPhraseView: View {
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
-                            .background(Color.white.opacity(0.1))
-                            .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .foregroundStyle(.primary)
                     }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
 
                     Button(role: .destructive) {
                         viewModel.logout()
@@ -58,13 +57,14 @@ struct SeedPhraseView: View {
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
-                            .background(Color.red.opacity(0.15))
+                            .background(Color.red.opacity(0.12))
                             .foregroundStyle(.red)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
                 }
                 .padding()
             }
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("Сид-фраза (24 слова)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -73,6 +73,6 @@ struct SeedPhraseView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 }

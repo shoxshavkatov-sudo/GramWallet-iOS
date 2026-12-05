@@ -23,6 +23,7 @@ struct ReceiveView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         Text(viewModel.activeWalletName)
                             .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
                     }
 
                     if let qrImage = generateQRCode(from: viewModel.friendlyAddress) {
@@ -34,6 +35,10 @@ struct ReceiveView: View {
                             .padding(14)
                             .background(Color.white)
                             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .strokeBorder(Color.black.opacity(0.08), lineWidth: 1)
+                            )
                     }
 
                     Text(viewModel.friendlyAddress)
@@ -43,11 +48,12 @@ struct ReceiveView: View {
                         .padding(.horizontal, 8)
                 }
                 .padding(22)
-                .background(Color(white: 0.11))
+                .background(Color.white)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .shadow(color: .black.opacity(0.06), radius: 16, y: 6)
                 .padding(.horizontal, 24)
 
-                Text("Отправляйте только TON и токены (GRAM / Jettons) в сети TON Mainnet на этот адрес.")
+                Text("Отправляйте только TON и токены (GRAM, USDT, NOT) в сети TON Mainnet на этот адрес.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -62,18 +68,16 @@ struct ReceiveView: View {
                 } label: {
                     Label(copied ? "Адрес скопирован!" : "Скопировать адрес", systemImage: copied ? "checkmark" : "doc.on.doc")
                         .font(.headline)
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 38)
+                        .frame(height: 54)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(.white)
-                .foregroundStyle(.black)
+                .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
                 .padding(.horizontal, 24)
 
                 Spacer()
             }
-            .background(Color.black.ignoresSafeArea())
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("Получить")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -82,7 +86,7 @@ struct ReceiveView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 
     private func generateQRCode(from string: String) -> UIImage? {

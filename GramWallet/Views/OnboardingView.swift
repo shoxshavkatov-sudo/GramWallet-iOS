@@ -17,13 +17,13 @@ struct OnboardingView: View {
                 .scaledToFit()
                 .frame(width: 104, height: 104)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .shadow(color: .white.opacity(0.08), radius: 20)
+                .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
 
             VStack(spacing: 8) {
                 Text("GLLIT WALLET")
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .foregroundStyle(.white)
-                Text("Кошелёк в сети TON Mainnet\nWallet v4R2 · TON и GRAM")
+                    .foregroundStyle(.primary)
+                Text("Кошелёк в сети TON Mainnet\nWallet v4R2 · TON, GRAM, USDT, NOT")
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
@@ -49,19 +49,17 @@ struct OnboardingView: View {
                 } label: {
                     Group {
                         if viewModel.isLoading {
-                            ProgressView()
+                            ProgressView().tint(.white)
                         } else {
                             Label("Создать новый кошелёк", systemImage: "plus.circle.fill")
                                 .font(.headline)
                         }
                     }
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 38)
+                    .frame(height: 54)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(.white)
-                .foregroundStyle(.black)
+                .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
                 .disabled(viewModel.isLoading)
 
                 Button {
@@ -69,18 +67,17 @@ struct OnboardingView: View {
                 } label: {
                     Text("Импортировать по 24 словам")
                         .font(.headline)
+                        .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 38)
+                        .frame(height: 54)
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(.white)
+                .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
                 .disabled(viewModel.isLoading)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 32)
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .sheet(isPresented: $showSeedBackupSheet) {
             NavigationStack {
                 ScrollView {
@@ -99,11 +96,12 @@ struct OnboardingView: View {
                                         .frame(width: 24, alignment: .trailing)
                                     Text(word)
                                         .font(.subheadline.monospaced())
+                                        .foregroundStyle(.primary)
                                     Spacer()
                                 }
                                 .padding(.vertical, 9)
                                 .padding(.horizontal, 10)
-                                .background(Color(white: 0.11))
+                                .background(Color.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
                         }
@@ -117,12 +115,11 @@ struct OnboardingView: View {
                         } label: {
                             Label(copiedSeed ? "Скопировано!" : "Скопировать 24 слова", systemImage: copiedSeed ? "checkmark" : "doc.on.doc")
                                 .font(.headline)
+                                .foregroundStyle(.primary)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 36)
+                                .frame(height: 50)
                         }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(.white)
+                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
 
                         Button {
                             Task {
@@ -134,24 +131,22 @@ struct OnboardingView: View {
                         } label: {
                             Group {
                                 if viewModel.isLoading {
-                                    ProgressView()
+                                    ProgressView().tint(.white)
                                 } else {
                                     Text("Я записал фразу · Открыть кошелёк")
                                         .font(.headline)
                                 }
                             }
+                            .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 38)
+                            .frame(height: 54)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
-                        .tint(.white)
-                        .foregroundStyle(.black)
+                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
                         .disabled(viewModel.isLoading)
                     }
                     .padding()
                 }
-                .background(Color.black.ignoresSafeArea())
+                .background(Color(.systemGroupedBackground).ignoresSafeArea())
                 .navigationTitle("Секретная фраза")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -160,7 +155,7 @@ struct OnboardingView: View {
                     }
                 }
             }
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
         .sheet(isPresented: $showImportSheet) {
             NavigationStack {
@@ -204,7 +199,7 @@ struct OnboardingView: View {
                     }
                 }
             }
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
     }
 }

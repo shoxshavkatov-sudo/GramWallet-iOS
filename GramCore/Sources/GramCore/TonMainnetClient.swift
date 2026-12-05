@@ -1,15 +1,31 @@
 import Foundation
 
+public struct AssetRate: Sendable {
+    public let usdPrice: Double
+    public let diff24h: String?
+
+    public init(usdPrice: Double = 0, diff24h: String? = nil) {
+        self.usdPrice = usdPrice
+        self.diff24h = diff24h
+    }
+}
+
 public struct WalletOverview: Sendable {
     public let tonBalanceNanotons: UInt64
     public let gramBalanceRaw: UInt64
     public let gramDecimals: Int
+    public let usdtBalanceRaw: UInt64
+    public let usdtDecimals: Int
+    public let notBalanceRaw: UInt64
+    public let notDecimals: Int
     public let seqno: UInt32
     public let isActive: Bool
     public let isConnected: Bool
     public let masterchainSeqno: Int?
-    public let tonUSDPrice: Double
-    public let gramUSDPrice: Double
+    public let tonRate: AssetRate
+    public let gramRate: AssetRate
+    public let usdtRate: AssetRate
+    public let notRate: AssetRate
     public let transactions: [TonTransaction]
 
     public var tonBalance: Double {
@@ -20,8 +36,48 @@ public struct WalletOverview: Sendable {
         Double(gramBalanceRaw) / pow(10.0, Double(gramDecimals))
     }
 
+    public var usdtBalance: Double {
+        Double(usdtBalanceRaw) / pow(10.0, Double(usdtDecimals))
+    }
+
+    public var notBalance: Double {
+        Double(notBalanceRaw) / pow(10.0, Double(notDecimals))
+    }
+
+    public var tonUSDPrice: Double { tonRate.usdPrice }
+    public var gramUSDPrice: Double { gramRate.usdPrice }
+
     public var totalUSDValue: Double {
-        (tonBalance * tonUSDPrice) + (gramBalance * gramUSDPrice)
+        (tonBalance * tonRate.usdPrice)
+            + (gramBalance * gramRate.usdPrice)
+            + (usdtBalance * usdtRate.usdPrice)
+            + (notBalance * notRate.usdPrice)
+    }
+
+    public func updatingRates(
+        ton: AssetRate,
+        gram: AssetRate,
+        usdt: AssetRate,
+        not: AssetRate
+    ) -> WalletOverview {
+        WalletOverview(
+            tonBalanceNanotons: tonBalanceNanotons,
+            gramBalanceRaw: gramBalanceRaw,
+            gramDecimals: gramDecimals,
+            usdtBalanceRaw: usdtBalanceRaw,
+            usdtDecimals: usdtDecimals,
+            notBalanceRaw: notBalanceRaw,
+            notDecimals: notDecimals,
+            seqno: seqno,
+            isActive: isActive,
+            isConnected: isConnected,
+            masterchainSeqno: masterchainSeqno,
+            tonRate: ton,
+            gramRate: gram,
+            usdtRate: usdt,
+            notRate: not,
+            transactions: transactions
+        )
     }
 }
 
@@ -56,6 +112,8 @@ public enum TonAPIError: Error, LocalizedError {
 public final class TonMainnetClient: Sendable {
     /// Official GRAM PoW Jetton Master on TON Mainnet.
     public static let gramJettonMaster = "EQC47093oX5Xhb0xuk2lCr2RhS8rj-vul61u4W2UH5ORmG_O"
+    public static let usdtJettonMaster = "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs"
+    public static let notJettonMaster  = "EQAvlWFDxGF2lXm67y4yzC17wYKD9A0guwPkMs1gOsM__NOT"
 
     private let session: URLSession
     private let tonAPIBase = URL(string: "https://tonapi.io/v2")!
@@ -70,16 +128,16 @@ public final class TonMainnetClient: Sendable {
 
         async let masterchainTask = fetchMasterchainSeqno()
         async let accountTask = fetchAccountInfo(address: friendly)
-        async let jettonsTask = fetchGramBalance(address: friendly)
+        async let jettonsTask = fetchJettonBalances(address: friendly)
         async let seqnoTask = fetchSeqno(address: friendly)
-        async let ratesTask = fetchUSDRates()
+        async let ratesTask = fetchLiveRates()
         async let txsTask = fetchTransactions(address: friendly)
 
         let blockSeqno = try? await masterchainTask
         let (balance, isActive, accountReachable) = await accountTask
-        let (gramRaw, gramDecimals) = (try? await jettonsTask) ?? (0, 9)
+        let jettons = (try? await jettonsTask) ?? (0, 9, 0, 6, 0, 9)
         let seqno = (try? await seqnoTask) ?? 0
-        let (tonPrice, gramPrice) = (try? await ratesTask) ?? (0, 0)
+        let rates = (try? await ratesTask) ?? (AssetRate(), AssetRate(), AssetRate(usdPrice: 1.0), AssetRate())
         let txs = (try? await txsTask) ?? []
 
         let connected = (blockSeqno != nil) || accountReachable
@@ -89,16 +147,57 @@ public final class TonMainnetClient: Sendable {
 
         return WalletOverview(
             tonBalanceNanotons: balance,
-            gramBalanceRaw: gramRaw,
-            gramDecimals: gramDecimals,
+            gramBalanceRaw: jettons.0,
+            gramDecimals: jettons.1,
+            usdtBalanceRaw: jettons.2,
+            usdtDecimals: jettons.3,
+            notBalanceRaw: jettons.4,
+            notDecimals: jettons.5,
             seqno: seqno,
             isActive: isActive,
             isConnected: connected,
             masterchainSeqno: blockSeqno,
-            tonUSDPrice: tonPrice,
-            gramUSDPrice: gramPrice,
+            tonRate: rates.0,
+            gramRate: rates.1,
+            usdtRate: rates.2,
+            notRate: rates.3,
             transactions: txs
         )
+    }
+
+    public func fetchLiveRates() async throws -> (AssetRate, AssetRate, AssetRate, AssetRate) {
+        var components = URLComponents(url: tonAPIBase.appendingPathComponent("rates"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "tokens", value: "ton,\(Self.gramJettonMaster),\(Self.usdtJettonMaster),\(Self.notJettonMaster)"),
+            URLQueryItem(name: "currencies", value: "usd")
+        ]
+        let (data, response) = try await session.data(from: components.url!)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rates = json["rates"] as? [String: Any] else {
+            return (AssetRate(), AssetRate(), AssetRate(usdPrice: 1.0), AssetRate())
+        }
+
+        func parseRate(keys: [String]) -> AssetRate {
+            for key in keys {
+                if let entry = rates[key] as? [String: Any] {
+                    let price = ((entry["prices"] as? [String: Any])?["USD"] as? NSNumber)?.doubleValue ?? 0
+                    let diff = (entry["diff_24h"] as? [String: Any])?["USD"] as? String
+                    return AssetRate(usdPrice: price, diff24h: diff)
+                }
+            }
+            return AssetRate()
+        }
+
+        let ton = parseRate(keys: ["TON", "ton"])
+        let gramRaw = (try? TonAddress(string: Self.gramJettonMaster).rawString) ?? ""
+        let gram = parseRate(keys: [Self.gramJettonMaster, gramRaw])
+        let usdtRaw = (try? TonAddress(string: Self.usdtJettonMaster).rawString) ?? ""
+        let usdt = parseRate(keys: [Self.usdtJettonMaster, usdtRaw])
+        let notRaw = (try? TonAddress(string: Self.notJettonMaster).rawString) ?? ""
+        let not = parseRate(keys: [Self.notJettonMaster, notRaw])
+
+        return (ton, gram, usdt.usdPrice > 0 ? usdt : AssetRate(usdPrice: 1.0), not)
     }
 
     public func sendBOC(_ bocData: Data) async throws {
@@ -141,7 +240,6 @@ public final class TonMainnetClient: Sendable {
         if let (data, response) = try? await session.data(from: url),
            let http = response as? HTTPURLResponse {
             if http.statusCode == 404 {
-                // Brand-new wallet on TON Mainnet (never funded yet) -> 0 TON, uninit, connected!
                 return (0, false, true)
             }
             if (200...299).contains(http.statusCode),
@@ -152,7 +250,6 @@ public final class TonMainnetClient: Sendable {
             }
         }
 
-        // Fallback to TonCenter getAddressBalance
         var components = URLComponents(url: tonCenterBase.appendingPathComponent("getAddressBalance"), resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "address", value: address)]
         if let (data, response) = try? await session.data(from: components.url!),
@@ -168,50 +265,39 @@ public final class TonMainnetClient: Sendable {
         return (0, false, false)
     }
 
-    private func fetchUSDRates() async throws -> (Double, Double) {
-        var components = URLComponents(url: tonAPIBase.appendingPathComponent("rates"), resolvingAgainstBaseURL: false)!
-        components.queryItems = [
-            URLQueryItem(name: "tokens", value: "ton,\(Self.gramJettonMaster)"),
-            URLQueryItem(name: "currencies", value: "usd")
-        ]
-        let (data, response) = try await session.data(from: components.url!)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let rates = json["rates"] as? [String: Any] else {
-            return (0, 0)
-        }
-        let tonPrices = (rates["TON"] as? [String: Any])?["prices"] as? [String: Any]
-        let tonUSD = (tonPrices?["USD"] as? NSNumber)?.doubleValue ?? 0
-
-        let gramKey = (try? TonAddress(string: Self.gramJettonMaster).rawString) ?? Self.gramJettonMaster
-        let gramPrices = ((rates[gramKey] ?? rates[Self.gramJettonMaster]) as? [String: Any])?["prices"] as? [String: Any]
-        let gramUSD = (gramPrices?["USD"] as? NSNumber)?.doubleValue ?? 0
-
-        return (tonUSD, gramUSD)
-    }
-
-    private func fetchGramBalance(address: String) async throws -> (UInt64, Int) {
+    private func fetchJettonBalances(address: String) async throws -> (UInt64, Int, UInt64, Int, UInt64, Int) {
         let url = tonAPIBase.appendingPathComponent("accounts/\(address)/jettons")
         let (data, response) = try await session.data(from: url)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            return (0, 9)
-        }
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let balances = json["balances"] as? [[String: Any]] else {
-            return (0, 9)
+            return (0, 9, 0, 6, 0, 9)
         }
+
         let gramRawMaster = try? TonAddress(string: Self.gramJettonMaster).rawString
+        let usdtRawMaster = try? TonAddress(string: Self.usdtJettonMaster).rawString
+        let notRawMaster = try? TonAddress(string: Self.notJettonMaster).rawString
+
+        var gram: (UInt64, Int) = (0, 9)
+        var usdt: (UInt64, Int) = (0, 6)
+        var not: (UInt64, Int) = (0, 9)
+
         for item in balances {
             guard let jetton = item["jetton"] as? [String: Any],
                   let masterAddr = jetton["address"] as? String else { continue }
             let symbol = (jetton["symbol"] as? String)?.uppercased()
+            let rawVal = UInt64((item["balance"] as? String) ?? "0") ?? 0
+            let decimals = (jetton["decimals"] as? Int) ?? 9
+
             if masterAddr == gramRawMaster || masterAddr == Self.gramJettonMaster || symbol == "GRAM" || symbol == "GRM" {
-                let rawStr = (item["balance"] as? String) ?? "0"
-                let decimals = (jetton["decimals"] as? Int) ?? 9
-                return (UInt64(rawStr) ?? 0, decimals)
+                gram = (rawVal, decimals)
+            } else if masterAddr == usdtRawMaster || masterAddr == Self.usdtJettonMaster || symbol == "USDT" || symbol == "USD₮" {
+                usdt = (rawVal, decimals)
+            } else if masterAddr == notRawMaster || masterAddr == Self.notJettonMaster || symbol == "NOT" {
+                not = (rawVal, decimals)
             }
         }
-        return (0, 9)
+        return (gram.0, gram.1, usdt.0, usdt.1, not.0, not.1)
     }
 
     private func fetchSeqno(address: String) async throws -> UInt32 {

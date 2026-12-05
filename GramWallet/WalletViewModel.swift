@@ -107,6 +107,22 @@ final class WalletViewModel: ObservableObject {
         isLoading = false
     }
 
+    /// Streams live asset prices every 15 seconds while the wallet is open.
+    func runLivePriceLoop() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            guard !Task.isCancelled, let current = overview else { continue }
+            if let rates = try? await client.fetchLiveRates() {
+                self.overview = current.updatingRates(
+                    ton: rates.0,
+                    gram: rates.1,
+                    usdt: rates.2,
+                    not: rates.3
+                )
+            }
+        }
+    }
+
     func sendTON(to destinationText: String, amountText: String, comment: String) async -> Bool {
         guard let wallet else { return false }
         isSending = true
