@@ -142,11 +142,11 @@ struct LiquidGlassCircleButtonStyle: ButtonStyle {
 }
 
 /// Smooth 3D card flip modifier with clean front/back swap at 90°.
-struct CardFlipEffect: AnimatableModifier {
+struct CardFlipEffect: ViewModifier, Animatable {
     var angle: Double
     let showBack: Bool
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { angle }
         set { angle = newValue }
     }
@@ -498,7 +498,7 @@ struct Real3DDiamondView: UIViewRepresentable {
 
         let diamondNode = SCNNode(geometry: geometry)
         diamondNode.eulerAngles = SCNVector3(0.28, 0, 0.12)
-        diamondNode.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 4.0)))
+        diamondNode.runAction(SCNAction.repeatForever(SCNAction.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 4.0)))
         scene.rootNode.addChildNode(diamondNode)
 
         // Studio lights for prismatic reflections
