@@ -19,9 +19,10 @@ struct AppleSystemBlur: UIViewRepresentable {
     }
 }
 
-/// iOS 27 Liquid Glass circular button ported from `liquid-glass-kit/components/buttons.html`:
-/// - Ultra-transparent glass with specular rim
-/// - Grows & stretches toward your finger when pressed/dragged, then springs back!
+/// iOS 27 Liquid Glass circular button ported completely from `liquid-glass-kit/components/buttons.html`:
+/// - `.matte` base with horizontal-fading specular rim
+/// - `.sthumb > .lens` glass lens pops in on press/drag (`opacity` + `1.15` scale + inset glow)
+/// - Pulls & stretches toward your finger with spring return!
 struct StretchyGlassCircleButton: View {
     let icon: String
     var size: CGFloat = 58
@@ -34,71 +35,87 @@ struct StretchyGlassCircleButton: View {
     @State private var dragOffset: CGSize = .zero
 
     private var stretchX: CGFloat {
-        let base: CGFloat = isPressed ? 1.12 : 1.0
-        return base + min(0.18, abs(dragOffset.width) * 0.003) - min(0.08, abs(dragOffset.height) * 0.0015)
+        let base: CGFloat = isPressed ? 1.15 : 1.0
+        return base + min(0.22, abs(dragOffset.width) * 0.004) - min(0.10, abs(dragOffset.height) * 0.002)
     }
 
     private var stretchY: CGFloat {
-        let base: CGFloat = isPressed ? 1.12 : 1.0
-        return base + min(0.18, abs(dragOffset.height) * 0.003) - min(0.08, abs(dragOffset.width) * 0.0015)
+        let base: CGFloat = isPressed ? 1.15 : 1.0
+        return base + min(0.22, abs(dragOffset.height) * 0.004) - min(0.10, abs(dragOffset.width) * 0.002)
     }
 
     var body: some View {
         let isDark = colorScheme == .dark
-        Image(systemName: icon)
-            .font(.system(size: iconSize, weight: .semibold))
-            .foregroundStyle(.primary)
-            .frame(width: size, height: size)
-            .background {
+        ZStack {
+            // `.matte` base
+            Circle()
+                .fill(isDark ? Color(white: 0.24).opacity(0.62) : Color.white.opacity(0.55))
+                .background(AppleSystemBlur())
+                .clipShape(Circle())
+                .overlay(
+                    // `.matte::before` specular rim (brighter top/bottom, fading sides)
+                    Circle()
+                        .strokeBorder(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .white.opacity(isDark ? 0.05 : 0.25), location: 0.0),
+                                    .init(color: .white.opacity(isDark ? 0.28 : 0.95), location: 0.5),
+                                    .init(color: .white.opacity(isDark ? 0.05 : 0.25), location: 1.0)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ),
+                            lineWidth: 1.0
+                        )
+                )
+                .shadow(color: .black.opacity(isDark ? 0.45 : 0.08), radius: 12, y: 5)
+
+            // `.glass > .lens` overlay that pops in on press
+            if isPressed {
                 Circle()
-                    .fill(Color.white.opacity(isPressed ? (isDark ? 0.14 : 0.45) : (isDark ? 0.03 : 0.18)))
-                    .background(AppleSystemBlur())
-                    .clipShape(Circle())
+                    .fill(Color.white.opacity(isDark ? 0.12 : 0.32))
                     .overlay(
                         Circle()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [
-                                        .white.opacity(isDark ? 0.45 : 0.95),
-                                        .black.opacity(isDark ? 0.15 : 0.06)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 0.9
-                            )
+                            .strokeBorder(Color.white.opacity(isDark ? 0.45 : 0.95), lineWidth: 1.2)
                     )
-                    .shadow(color: .black.opacity(isDark ? 0.45 : 0.07), radius: 10, y: 4)
+                    .shadow(color: .white.opacity(0.22), radius: 10)
+                    .transition(.opacity)
             }
-            .scaleEffect(x: stretchX, y: stretchY)
-            .offset(
-                x: (dragOffset.width * 0.25).clamped(to: -16...16),
-                y: (dragOffset.height * 0.25).clamped(to: -16...16)
-            )
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        if !isPressed {
-                            if hapticsEnabled {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            }
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.58)) {
-                                isPressed = true
-                            }
+
+            Image(systemName: icon)
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundStyle(.primary)
+        }
+        .frame(width: size, height: size)
+        .scaleEffect(x: stretchX, y: stretchY)
+        .offset(
+            x: (dragOffset.width * 0.30).clamped(to: -18...18),
+            y: (dragOffset.height * 0.30).clamped(to: -18...18)
+        )
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    if !isPressed {
+                        if hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         }
-                        dragOffset = value.translation
-                    }
-                    .onEnded { value in
-                        let movedTooFar = hypot(value.translation.width, value.translation.height) > 75
-                        withAnimation(.spring(response: 0.36, dampingFraction: 0.44)) {
-                            isPressed = false
-                            dragOffset = .zero
-                        }
-                        if !movedTooFar {
-                            action()
+                        withAnimation(.spring(response: 0.22, dampingFraction: 0.55)) {
+                            isPressed = true
                         }
                     }
-            )
+                    dragOffset = value.translation
+                }
+                .onEnded { value in
+                    let movedTooFar = hypot(value.translation.width, value.translation.height) > 80
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.42)) {
+                        isPressed = false
+                        dragOffset = .zero
+                    }
+                    if !movedTooFar {
+                        action()
+                    }
+                }
+        )
     }
 }
 

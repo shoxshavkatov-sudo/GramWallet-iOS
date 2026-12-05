@@ -32,6 +32,7 @@ struct DashboardView: View {
     @State private var showSeed = false
     @State private var showAddSeedBackup = false
     @State private var showImportWallet = false
+    @State private var selectedAsset: WalletAssetItem?
     @State private var newWalletWords: [String] = []
     @State private var importSeedText = ""
     @State private var copiedAddress = false
@@ -91,6 +92,13 @@ struct DashboardView: View {
         }
         .sheet(isPresented: $showImportWallet) {
             importWalletSheet
+        }
+        .sheet(item: $selectedAsset) { asset in
+            AssetDetailView(
+                asset: asset,
+                onSend: { showSend = true },
+                onReceive: { showReceive = true }
+            )
         }
         .overlay {
             if viewModel.showWalletReveal {
@@ -202,8 +210,8 @@ struct DashboardView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
 
-                    // Real TON Assets with Live Streaming Prices & 24h Change
-                    VStack(alignment: .leading, spacing: 8) {
+                    // Real TON Assets (individual interactive glass cards)
+                    VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text("Активы")
                                 .font(.footnote.weight(.semibold))
@@ -219,47 +227,19 @@ struct DashboardView: View {
                         }
                         .padding(.horizontal, 4)
 
-                        VStack(spacing: 0) {
-                            assetRow(
-                                imageName: "ton_logo",
-                                name: "Toncoin",
-                                symbol: "TON",
-                                amount: viewModel.overview?.tonBalance ?? 0,
-                                decimals: 4,
-                                rate: viewModel.overview?.tonRate ?? AssetRate()
-                            )
-                            Divider().padding(.leading, 64)
-                            assetRow(
-                                imageName: "gram_logo",
-                                name: "Gram",
-                                symbol: "GRAM",
-                                amount: viewModel.overview?.gramBalance ?? 0,
-                                decimals: 2,
-                                rate: viewModel.overview?.gramRate ?? AssetRate()
-                            )
-                            Divider().padding(.leading, 64)
-                            assetRow(
-                                imageName: "usdt_logo",
-                                name: "Tether USD",
-                                symbol: "USDT",
-                                amount: viewModel.overview?.usdtBalance ?? 0,
-                                decimals: 2,
-                                rate: viewModel.overview?.usdtRate ?? AssetRate(usdPrice: 1.0)
-                            )
-                            Divider().padding(.leading, 64)
-                            assetRow(
-                                imageName: "not_logo",
-                                name: "Notcoin",
-                                symbol: "NOT",
-                                amount: viewModel.overview?.notBalance ?? 0,
-                                decimals: 2,
-                                rate: viewModel.overview?.notRate ?? AssetRate()
-                            )
+                        VStack(spacing: 10) {
+                            ForEach(assetItems) { item in
+                                Button {
+                                    if hapticsEnabled {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    }
+                                    selectedAsset = item
+                                } label: {
+                                    assetCardRow(item)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(rowBg)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     }
                 }
                 .padding(.horizontal, 16)
@@ -590,6 +570,115 @@ struct DashboardView: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.primary)
         }
+    }
+
+    private var assetItems: [WalletAssetItem] {
+        [
+            WalletAssetItem(
+                id: "ton",
+                imageName: "ton_logo",
+                name: "Toncoin",
+                symbol: "TON",
+                amount: viewModel.overview?.tonBalance ?? 0,
+                decimals: 4,
+                rate: viewModel.overview?.tonRate ?? AssetRate(),
+                contractAddress: nil
+            ),
+            WalletAssetItem(
+                id: "gram",
+                imageName: "gram_logo",
+                name: "Gram",
+                symbol: "GRAM",
+                amount: viewModel.overview?.gramBalance ?? 0,
+                decimals: 2,
+                rate: viewModel.overview?.gramRate ?? AssetRate(),
+                contractAddress: TonMainnetClient.gramJettonMaster
+            ),
+            WalletAssetItem(
+                id: "usdt",
+                imageName: "usdt_logo",
+                name: "Tether USD",
+                symbol: "USDT",
+                amount: viewModel.overview?.usdtBalance ?? 0,
+                decimals: 2,
+                rate: viewModel.overview?.usdtRate ?? AssetRate(usdPrice: 1.0),
+                contractAddress: TonMainnetClient.usdtJettonMaster
+            ),
+            WalletAssetItem(
+                id: "not",
+                imageName: "not_logo",
+                name: "Notcoin",
+                symbol: "NOT",
+                amount: viewModel.overview?.notBalance ?? 0,
+                decimals: 2,
+                rate: viewModel.overview?.notRate ?? AssetRate(),
+                contractAddress: TonMainnetClient.notJettonMaster
+            )
+        ]
+    }
+
+    private func assetCardRow(_ item: WalletAssetItem) -> some View {
+        HStack(spacing: 12) {
+            Image(item.imageName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 42, height: 42)
+                .clipShape(Circle())
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.name)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+
+                HStack(spacing: 6) {
+                    if item.rate.usdPrice > 0 {
+                        Text(item.rate.usdPrice < 0.01 ? String(format: "$%.5f", item.rate.usdPrice) : String(format: "$%.3f", item.rate.usdPrice))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(item.symbol)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if let diff = item.rate.diff24h, !diff.isEmpty {
+                        let isPositive = diff.hasPrefix("+")
+                        Text(diff)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(isPositive ? .green : .red)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background((isPositive ? Color.green : Color.red).opacity(0.12))
+                            .clipShape(Capsule())
+                    }
+                }
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 3) {
+                Text("\(String(format: "%.\(item.decimals)f", item.amount)) \(item.symbol)")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.primary)
+                if item.rate.usdPrice > 0 {
+                    Text(String(format: "$%.2f", item.amount * item.rate.usdPrice))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Image(systemName: "chevron.right")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(rowBg)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.04), lineWidth: 0.7)
+        )
     }
 
     private func assetRow(imageName: String, name: String, symbol: String, amount: Double, decimals: Int, rate: AssetRate) -> some View {

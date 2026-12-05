@@ -21,6 +21,7 @@
 		88C4E66B157108B15B77F7F7 /* UnionTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7248AF074A4A7A02838764C /* UnionTabView.swift */; };
 		8F5DFAF31412C4B01A41864A /* GramCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2B4458484E6910CDD7DD3A5B /* GramCore */; };
 		97259CA5719EC73173CFDD31 /* WalletViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6EE42852EA3ABF94B744D25 /* WalletViewModel.swift */; };
+		9F26BFF9EDC83ED142638DF3 /* AssetDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3515E9444DF1E7D2226CCBEC /* AssetDetailView.swift */; };
 		EBD5B819F13775B3B470807D /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A806E5E000A350EA2BFC7E88 /* ContentView.swift */; };
 		F1393BE6C2C3F0457D41D378 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 42990DA477968D12DB16F913 /* Assets.xcassets */; };
 		F4791BE45C212C6E02B87286 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88A0CD6C8F66B92268FE06D7 /* DashboardView.swift */; };
@@ -32,6 +33,7 @@
 		120C432195A3D563E5D9C079 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1CC76D685143EDD039937578 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		1FC99A4D17AC936DB57EBD55 /* GLLITWallet.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GLLITWallet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3515E9444DF1E7D2226CCBEC /* AssetDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetDetailView.swift; sourceTree = "<group>"; };
 		3D765576B622DC557997AE8C /* AdaptiveTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveTabBar.swift; sourceTree = "<group>"; };
 		42990DA477968D12DB16F913 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6464160BE80321E9DA2662FC /* KeychainStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStorage.swift; sourceTree = "<group>"; };
@@ -65,6 +67,7 @@
 		1AADAF7651D6779C7BF251EF /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				3515E9444DF1E7D2226CCBEC /* AssetDetailView.swift */,
 				A806E5E000A350EA2BFC7E88 /* ContentView.swift */,
 				88A0CD6C8F66B92268FE06D7 /* DashboardView.swift */,
 				75EEF6B191A1C4F75DB7CE4D /* LiquidGlass.swift */,
@@ -204,6 +207,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0433C77B3957CE966864886F /* AdaptiveTabBar.swift in Sources */,
+				9F26BFF9EDC83ED142638DF3 /* AssetDetailView.swift in Sources */,
 				10149A3BDD1326A5C0556B0A /* BlurFadeModifier.swift in Sources */,
 				EBD5B819F13775B3B470807D /* ContentView.swift in Sources */,
 				F4791BE45C212C6E02B87286 /* DashboardView.swift in Sources */,
