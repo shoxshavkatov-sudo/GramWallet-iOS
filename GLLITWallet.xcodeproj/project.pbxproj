@@ -7,13 +7,18 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		1B42EF1330B9DD32D6445B9E /* UnionTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 129A3069FA22648845E31DB0 /* UnionTabBar.swift */; };
+		0433C77B3957CE966864886F /* AdaptiveTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D765576B622DC557997AE8C /* AdaptiveTabBar.swift */; };
+		10149A3BDD1326A5C0556B0A /* BlurFadeModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A782A3079CCD8D925A141C14 /* BlurFadeModifier.swift */; };
+		133D49C09BB85EF870FB446C /* TracklessSegmentedControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1082C8EB4B869FB0AF9EC2EF /* TracklessSegmentedControl.swift */; };
 		26FEEEA21C25B80576478B7B /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CC76D685143EDD039937578 /* OnboardingView.swift */; };
 		33F07B6816C6CB48C8F24204 /* LiquidGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75EEF6B191A1C4F75DB7CE4D /* LiquidGlass.swift */; };
 		3DD4D0E489B4A40BD52D0AF1 /* GramWalletApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24EBAFC50E1FCFA911F9470 /* GramWalletApp.swift */; };
 		4307F00AECBE600FC9AB84F8 /* ReceiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93D3904AF15EE9A8A0D2AA33 /* ReceiveView.swift */; };
 		4EE697A8979D80A3AAC50445 /* SeedPhraseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2674E762FF82D8AB277D3B6 /* SeedPhraseView.swift */; };
 		588CCB4A87E4B1104724FBE8 /* SendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DED87335F88E99EBFA689BA /* SendView.swift */; };
+		69E550080042493EE9339C0D /* UnionTabBarWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A041202C5928EB4988D901BA /* UnionTabBarWindow.swift */; };
+		6B56CB3E251587956F399971 /* GlassTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB63108FC8F946FE181BD508 /* GlassTabBar.swift */; };
+		88C4E66B157108B15B77F7F7 /* UnionTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7248AF074A4A7A02838764C /* UnionTabView.swift */; };
 		8F5DFAF31412C4B01A41864A /* GramCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2B4458484E6910CDD7DD3A5B /* GramCore */; };
 		97259CA5719EC73173CFDD31 /* WalletViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6EE42852EA3ABF94B744D25 /* WalletViewModel.swift */; };
 		EBD5B819F13775B3B470807D /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A806E5E000A350EA2BFC7E88 /* ContentView.swift */; };
@@ -23,10 +28,11 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		1082C8EB4B869FB0AF9EC2EF /* TracklessSegmentedControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TracklessSegmentedControl.swift; sourceTree = "<group>"; };
 		120C432195A3D563E5D9C079 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		129A3069FA22648845E31DB0 /* UnionTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnionTabBar.swift; sourceTree = "<group>"; };
 		1CC76D685143EDD039937578 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		1FC99A4D17AC936DB57EBD55 /* GLLITWallet.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GLLITWallet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3D765576B622DC557997AE8C /* AdaptiveTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveTabBar.swift; sourceTree = "<group>"; };
 		42990DA477968D12DB16F913 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6464160BE80321E9DA2662FC /* KeychainStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStorage.swift; sourceTree = "<group>"; };
 		6AC3AC98F3115B804A3E53DC /* GramCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GramCore; path = GramCore; sourceTree = SOURCE_ROOT; };
@@ -34,10 +40,14 @@
 		7DED87335F88E99EBFA689BA /* SendView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendView.swift; sourceTree = "<group>"; };
 		88A0CD6C8F66B92268FE06D7 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		93D3904AF15EE9A8A0D2AA33 /* ReceiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiveView.swift; sourceTree = "<group>"; };
+		A041202C5928EB4988D901BA /* UnionTabBarWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnionTabBarWindow.swift; sourceTree = "<group>"; };
+		A782A3079CCD8D925A141C14 /* BlurFadeModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlurFadeModifier.swift; sourceTree = "<group>"; };
 		A806E5E000A350EA2BFC7E88 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B7248AF074A4A7A02838764C /* UnionTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnionTabView.swift; sourceTree = "<group>"; };
 		C6EE42852EA3ABF94B744D25 /* WalletViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletViewModel.swift; sourceTree = "<group>"; };
 		D2674E762FF82D8AB277D3B6 /* SeedPhraseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedPhraseView.swift; sourceTree = "<group>"; };
 		E24EBAFC50E1FCFA911F9470 /* GramWalletApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GramWalletApp.swift; sourceTree = "<group>"; };
+		EB63108FC8F946FE181BD508 /* GlassTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassTabBar.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -62,9 +72,21 @@
 				93D3904AF15EE9A8A0D2AA33 /* ReceiveView.swift */,
 				D2674E762FF82D8AB277D3B6 /* SeedPhraseView.swift */,
 				7DED87335F88E99EBFA689BA /* SendView.swift */,
-				129A3069FA22648845E31DB0 /* UnionTabBar.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		2E7200C2072A51535E2E56E9 /* UnionTabView */ = {
+			isa = PBXGroup;
+			children = (
+				3D765576B622DC557997AE8C /* AdaptiveTabBar.swift */,
+				A782A3079CCD8D925A141C14 /* BlurFadeModifier.swift */,
+				EB63108FC8F946FE181BD508 /* GlassTabBar.swift */,
+				1082C8EB4B869FB0AF9EC2EF /* TracklessSegmentedControl.swift */,
+				A041202C5928EB4988D901BA /* UnionTabBarWindow.swift */,
+				B7248AF074A4A7A02838764C /* UnionTabView.swift */,
+			);
+			path = UnionTabView;
 			sourceTree = "<group>";
 		};
 		7B07ED7419BCF08674CEEBD4 /* Packages */ = {
@@ -83,6 +105,7 @@
 				120C432195A3D563E5D9C079 /* Info.plist */,
 				6464160BE80321E9DA2662FC /* KeychainStorage.swift */,
 				C6EE42852EA3ABF94B744D25 /* WalletViewModel.swift */,
+				2E7200C2072A51535E2E56E9 /* UnionTabView */,
 				1AADAF7651D6779C7BF251EF /* Views */,
 			);
 			path = GramWallet;
@@ -180,8 +203,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0433C77B3957CE966864886F /* AdaptiveTabBar.swift in Sources */,
+				10149A3BDD1326A5C0556B0A /* BlurFadeModifier.swift in Sources */,
 				EBD5B819F13775B3B470807D /* ContentView.swift in Sources */,
 				F4791BE45C212C6E02B87286 /* DashboardView.swift in Sources */,
+				6B56CB3E251587956F399971 /* GlassTabBar.swift in Sources */,
 				3DD4D0E489B4A40BD52D0AF1 /* GramWalletApp.swift in Sources */,
 				FA8336AA5DF98C98174830BB /* KeychainStorage.swift in Sources */,
 				33F07B6816C6CB48C8F24204 /* LiquidGlass.swift in Sources */,
@@ -189,7 +215,9 @@
 				4307F00AECBE600FC9AB84F8 /* ReceiveView.swift in Sources */,
 				4EE697A8979D80A3AAC50445 /* SeedPhraseView.swift in Sources */,
 				588CCB4A87E4B1104724FBE8 /* SendView.swift in Sources */,
-				1B42EF1330B9DD32D6445B9E /* UnionTabBar.swift in Sources */,
+				133D49C09BB85EF870FB446C /* TracklessSegmentedControl.swift in Sources */,
+				69E550080042493EE9339C0D /* UnionTabBarWindow.swift in Sources */,
+				88C4E66B157108B15B77F7F7 /* UnionTabView.swift in Sources */,
 				97259CA5719EC73173CFDD31 /* WalletViewModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

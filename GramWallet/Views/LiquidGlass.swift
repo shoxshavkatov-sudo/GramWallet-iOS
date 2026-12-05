@@ -88,6 +88,71 @@ struct AppleFloatingTabBar: View {
     }
 }
 
+/// Springy Liquid Glass pill button (from `.matte.gb.pill` in buttons.html).
+struct LiquidGlassPillButtonStyle: ButtonStyle {
+    var prominent: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+            .brightness(configuration.isPressed ? 0.08 : 0)
+            .background {
+                Capsule()
+                    .fill(prominent ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial))
+                    .overlay {
+                        if !prominent {
+                            Capsule()
+                                .fill(Color.white.opacity(configuration.isPressed ? 0.16 : 0.08))
+                        }
+                    }
+                    .overlay {
+                        if !prominent {
+                            Capsule()
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: [.white.opacity(0.32), .white.opacity(0.06)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    ),
+                                    lineWidth: 1
+                                )
+                        }
+                    }
+                    .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+            }
+            .animation(.spring(response: 0.28, dampingFraction: 0.62), value: configuration.isPressed)
+    }
+}
+
+/// Springy Liquid Glass circular button with specular rim & frosted blur.
+struct LiquidGlassCircleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 1.08 : 1.0)
+            .background {
+                Circle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(configuration.isPressed ? 0.24 : 0.14),
+                                        Color.white.opacity(0.03)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                    )
+                    .overlay(LiquidGlassRim(isCircle: true))
+                    .shadow(color: .white.opacity(0.08), radius: 8, y: -1)
+                    .shadow(color: .black.opacity(0.6), radius: 12, y: 6)
+            }
+            .animation(.spring(response: 0.26, dampingFraction: 0.58), value: configuration.isPressed)
+    }
+}
+
 /// Liquid Glass specular rim gradient.
 struct LiquidGlassRim: View {
     var cornerRadius: CGFloat = 22

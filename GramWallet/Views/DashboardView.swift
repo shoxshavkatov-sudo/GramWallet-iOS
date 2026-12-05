@@ -37,31 +37,21 @@ struct DashboardView: View {
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Group {
-                switch selectedTab {
-                case .wallet:
-                    walletTab
-                case .history:
-                    historyTab
-                case .settings:
-                    settingsTab
-                }
+        UnionTabView(selection: $selectedTab, tabs: AppTab.allCases) {
+            walletTab
+                .unionTab(AppTab.wallet)
+            historyTab
+                .unionTab(AppTab.history)
+            settingsTab
+                .unionTab(AppTab.settings)
+        } item: { tab, isSelected in
+            VStack(spacing: 3) {
+                Image(systemName: tab.icon)
+                    .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+                Text(tab.title)
+                    .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom) {
-                Color.clear.frame(height: 74)
-            }
-
-            UnionGlassTabBar(selection: $selectedTab, tabs: AppTab.allCases) { tab, isSelected in
-                VStack(spacing: 3) {
-                    Image(systemName: tab.icon)
-                        .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
-                    Text(tab.title)
-                        .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
-                }
-                .foregroundStyle(isSelected ? .white : .secondary)
-            }
+            .foregroundStyle(isSelected ? .white : .secondary)
         }
         .sheet(isPresented: $showSend) {
             SendView()
@@ -84,7 +74,37 @@ struct DashboardView: View {
     private var walletTab: some View {
         NavigationStack {
             List {
-                // Interactive 3D Apple Card section
+                // Header with GLLIT logo next to title + key button
+                Section {
+                    HStack(spacing: 12) {
+                        Image("gllit_logo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 36, height: 36)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(LiquidGlassRim(cornerRadius: 10))
+
+                        Text("GLLIT WALLET")
+                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+
+                        Spacer()
+
+                        Button {
+                            showSeed = true
+                        } label: {
+                            Image(systemName: "key.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 38, height: 38)
+                        }
+                        .buttonStyle(LiquidGlassCircleButtonStyle())
+                    }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                }
+
+                // Interactive 3D Card section
                 Section {
                     LiquidGlass3DCard {
                         VStack(alignment: .leading, spacing: 18) {
@@ -127,16 +147,17 @@ struct DashboardView: View {
                                         copiedAddress = false
                                     }
                                 } label: {
-                                    Label(
-                                        copiedAddress ? "Скопировано!" : shortAddress(viewModel.friendlyAddress),
-                                        systemImage: copiedAddress ? "checkmark" : "doc.on.doc"
-                                    )
-                                    .font(.caption.monospaced())
+                                    HStack(spacing: 6) {
+                                        Image(systemName: copiedAddress ? "checkmark" : "doc.on.doc")
+                                            .font(.caption2)
+                                        Text(copiedAddress ? "Скопировано!" : shortAddress(viewModel.friendlyAddress))
+                                            .font(.caption.monospaced())
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .foregroundStyle(copiedAddress ? .green : Color.white.opacity(0.9))
                                 }
-                                .buttonStyle(.bordered)
-                                .buttonBorderShape(.capsule)
-                                .controlSize(.small)
-                                .tint(copiedAddress ? .green : .white)
+                                .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
 
                                 Spacer()
 
@@ -147,11 +168,11 @@ struct DashboardView: View {
                         }
                         .padding(20)
                     }
-                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 6, trailing: 0))
                     .listRowBackground(Color.clear)
                 }
 
-                // Native Apple circular action buttons
+                // Liquid Glass circular action buttons
                 Section {
                     HStack(spacing: 0) {
                         Spacer()
@@ -211,17 +232,7 @@ struct DashboardView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Color.black.ignoresSafeArea())
-            .navigationTitle("GLLIT WALLET")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showSeed = true
-                    } label: {
-                        Image(systemName: "key.fill")
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable {
                 await viewModel.refresh()
             }
@@ -525,11 +536,9 @@ struct DashboardView: View {
                 Image(systemName: icon)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 56, height: 56)
-                    .background(.thinMaterial)
-                    .clipShape(Circle())
+                    .frame(width: 58, height: 58)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LiquidGlassCircleButtonStyle())
 
             Text(title)
                 .font(.caption.weight(.medium))
