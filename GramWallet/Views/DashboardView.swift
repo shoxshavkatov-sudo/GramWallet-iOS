@@ -167,115 +167,25 @@ struct DashboardView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                // Clean Static Wallet Card with Prominent GLLIT Logo & Animated Balance
+                // 3D Flippable Black Card (matching reference video)
                 Section {
-                    StaticWalletCard {
-                        ZStack(alignment: .bottomTrailing) {
-                            Image("gllit_logo")
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 110, height: 110)
-                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                .opacity(colorScheme == .dark ? 0.14 : 0.08)
-                                .offset(x: 10, y: 12)
-                                .allowsHitTesting(false)
-
-                            VStack(alignment: .leading, spacing: 18) {
-                            HStack {
-                                HStack(spacing: 8) {
-                                    Image("gllit_logo")
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: 28, height: 28)
-                                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                    Text(viewModel.activeWalletName.uppercased())
-                                        .font(.caption.weight(.bold))
-                                        .tracking(1.0)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button {
-                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                                        displayCurrency = (displayCurrency + 1) % 3
-                                    }
-                                    if hapticsEnabled {
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    }
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Text(currencyLabel)
-                                        Image(systemName: "arrow.triangle.2.circlepath")
-                                            .font(.system(size: 9, weight: .bold))
-                                    }
-                                    .font(.caption2.weight(.semibold).monospaced())
-                                    .foregroundStyle(.primary)
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 4)
-                                    .background(Color(.systemGray6))
-                                    .clipShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
+                    FlippingBlackWalletCard(
+                        walletName: viewModel.activeWalletName,
+                        heroBalance: formattedHeroBalance,
+                        subBalance: String(format: "%.4f TON  ·  %.2f GRAM  ·  %.2f USDT", viewModel.overview?.tonBalance ?? 0, viewModel.overview?.gramBalance ?? 0, viewModel.overview?.usdtBalance ?? 0),
+                        currencyLabel: currencyLabel,
+                        address: viewModel.friendlyAddress,
+                        shortAddress: shortAddress(viewModel.friendlyAddress),
+                        hideBalance: $hideBalance,
+                        onCycleCurrency: {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                                displayCurrency = (displayCurrency + 1) % 3
                             }
-
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                    Text(formattedHeroBalance)
-                                        .font(.system(size: 40, weight: .bold, design: .rounded))
-                                        .foregroundStyle(.primary)
-                                        .contentTransition(.numericText())
-                                        .blur(radius: hideBalance ? 14 : 0)
-                                        .scaleEffect(hideBalance ? 0.96 : 1.0)
-                                        .animation(.spring(response: 0.36, dampingFraction: 0.78), value: formattedHeroBalance)
-                                        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: hideBalance)
-
-                                    Button {
-                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                            hideBalance.toggle()
-                                        }
-                                    } label: {
-                                        Image(systemName: hideBalance ? "eye.slash.fill" : "eye.fill")
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-
-                                Text(String(format: "%.4f TON  ·  %.2f GRAM  ·  %.2f USDT", viewModel.overview?.tonBalance ?? 0, viewModel.overview?.gramBalance ?? 0, viewModel.overview?.usdtBalance ?? 0))
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.secondary)
-                                    .blur(radius: hideBalance ? 8 : 0)
-                            }
-
-                            HStack {
-                                Button {
-                                    UIPasteboard.general.string = viewModel.friendlyAddress
-                                    copiedAddress = true
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                                        copiedAddress = false
-                                    }
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: copiedAddress ? "checkmark" : "doc.on.doc")
-                                            .font(.caption2)
-                                        Text(copiedAddress ? "Скопировано!" : shortAddress(viewModel.friendlyAddress))
-                                            .font(.caption.monospaced())
-                                    }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .foregroundStyle(copiedAddress ? .green : .primary)
-                                }
-                                .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
-
-                                Spacer()
-
-                                Image(systemName: "wave.3.right")
-                                    .font(.title3)
-                                    .foregroundStyle(.tertiary)
+                            if hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             }
                         }
-                        .padding(20)
-                        }
-                    }
+                    )
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 6, trailing: 0))
                     .listRowBackground(Color.clear)
                 }
