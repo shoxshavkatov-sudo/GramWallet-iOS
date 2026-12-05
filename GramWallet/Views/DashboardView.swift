@@ -1,9 +1,32 @@
 import SwiftUI
 import GramCore
+import UnionTabView
+
+enum AppTab: Hashable, CaseIterable {
+    case wallet
+    case history
+    case settings
+
+    var title: String {
+        switch self {
+        case .wallet: return "Кошелёк"
+        case .history: return "История"
+        case .settings: return "Настройки"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .wallet: return "wallet.pass.fill"
+        case .history: return "clock.arrow.circlepath"
+        case .settings: return "gearshape.fill"
+        }
+    }
+}
 
 struct DashboardView: View {
     @EnvironmentObject var viewModel: WalletViewModel
-    @State private var selectedTab = 0
+    @State private var selectedTab: AppTab = .wallet
     @State private var showSend = false
     @State private var showReceive = false
     @State private var showSeed = false
@@ -15,23 +38,21 @@ struct DashboardView: View {
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Group {
-                switch selectedTab {
-                case 0:
-                    walletTab
-                case 1:
-                    historyTab
-                default:
-                    settingsTab
-                }
+        UnionTabView(selection: $selectedTab, tabs: AppTab.allCases) {
+            walletTab
+                .unionTab(AppTab.wallet)
+            historyTab
+                .unionTab(AppTab.history)
+            settingsTab
+                .unionTab(AppTab.settings)
+        } item: { tab, isSelected in
+            VStack(spacing: 3) {
+                Image(systemName: tab.icon)
+                    .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+                Text(tab.title)
+                    .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom) {
-                Color.clear.frame(height: 74)
-            }
-
-            AppleFloatingTabBar(selectedTab: $selectedTab)
+            .foregroundStyle(isSelected ? .white : .secondary)
         }
         .sheet(isPresented: $showSend) {
             SendView()
@@ -425,7 +446,7 @@ struct DashboardView: View {
                         Task {
                             await viewModel.addWallet(words: newWalletWords)
                             showAddSeedBackup = false
-                            selectedTab = 0
+                            selectedTab = .wallet
                         }
                     } label: {
                         Text("Создать и переключиться")
@@ -468,7 +489,7 @@ struct DashboardView: View {
                         Task {
                             await viewModel.importWallet(phrase: importSeedText)
                             showImportWallet = false
-                            selectedTab = 0
+                            selectedTab = .wallet
                         }
                     } label: {
                         Text("Добавить кошелёк")

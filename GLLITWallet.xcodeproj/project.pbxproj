@@ -12,6 +12,7 @@
 		3DD4D0E489B4A40BD52D0AF1 /* GramWalletApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24EBAFC50E1FCFA911F9470 /* GramWalletApp.swift */; };
 		4307F00AECBE600FC9AB84F8 /* ReceiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93D3904AF15EE9A8A0D2AA33 /* ReceiveView.swift */; };
 		4EE697A8979D80A3AAC50445 /* SeedPhraseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2674E762FF82D8AB277D3B6 /* SeedPhraseView.swift */; };
+		536A2C62443934CC1F4C856A /* UnionTabView in Frameworks */ = {isa = PBXBuildFile; productRef = 5CBEADD19516FFD07BCC0FAF /* UnionTabView */; };
 		588CCB4A87E4B1104724FBE8 /* SendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DED87335F88E99EBFA689BA /* SendView.swift */; };
 		8F5DFAF31412C4B01A41864A /* GramCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2B4458484E6910CDD7DD3A5B /* GramCore */; };
 		97259CA5719EC73173CFDD31 /* WalletViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6EE42852EA3ABF94B744D25 /* WalletViewModel.swift */; };
@@ -44,6 +45,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8F5DFAF31412C4B01A41864A /* GramCore in Frameworks */,
+				536A2C62443934CC1F4C856A /* UnionTabView in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -120,6 +122,7 @@
 			name = GLLITWallet;
 			packageProductDependencies = (
 				2B4458484E6910CDD7DD3A5B /* GramCore */,
+				5CBEADD19516FFD07BCC0FAF /* UnionTabView */,
 			);
 			productName = GLLITWallet;
 			productReference = 1FC99A4D17AC936DB57EBD55 /* GLLITWallet.app */;
@@ -149,6 +152,7 @@
 			mainGroup = E4EA38B0AB18F65D590758D8;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				B0A55FFC6CBAE358A509550F /* XCRemoteSwiftPackageReference "union-tab-view" */,
 				ACD5D324100C43BDB3CD7333 /* XCLocalSwiftPackageReference "GramCore" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -386,10 +390,26 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B0A55FFC6CBAE358A509550F /* XCRemoteSwiftPackageReference "union-tab-view" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/unionst/union-tab-view.git";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		2B4458484E6910CDD7DD3A5B /* GramCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GramCore;
+		};
+		5CBEADD19516FFD07BCC0FAF /* UnionTabView */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B0A55FFC6CBAE358A509550F /* XCRemoteSwiftPackageReference "union-tab-view" */;
+			productName = UnionTabView;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
