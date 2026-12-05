@@ -14,6 +14,7 @@ struct SendView: View {
     @State private var comment = ""
     @State private var sentAmountDisplay = ""
     @State private var showSentOverlay = false
+    @State private var justPasted = false
 
     private var screenBg: Color {
         colorScheme == .dark ? .black : Color(.systemGroupedBackground)
@@ -83,14 +84,28 @@ struct SendView: View {
                                     .autocorrectionDisabled()
                                     .textInputAutocapitalization(.never)
 
-                                Button("Вставить") {
+                                Button {
                                     if let pasted = UIPasteboard.general.string {
                                         destination = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                            justPasted = true
+                                        }
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                                            withAnimation { justPasted = false }
+                                        }
                                     }
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: justPasted ? "checkmark" : "doc.on.clipboard")
+                                            .font(.system(size: 11, weight: .semibold))
+                                        Text(justPasted ? "Вставлено" : "Вставить")
+                                            .font(.caption.weight(.semibold))
+                                    }
+                                    .foregroundStyle(justPasted ? .green : .primary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
                                 }
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
                                 .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
                             }
                         }

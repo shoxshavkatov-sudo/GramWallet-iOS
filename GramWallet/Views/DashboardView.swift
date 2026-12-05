@@ -394,10 +394,14 @@ struct DashboardView: View {
                                     .frame(width: 6, height: 6)
                                     .scaleEffect(livePulse ? 1.35 : 0.9)
                                     .opacity(livePulse ? 0.6 : 1.0)
-                                Text("LIVE")
+                                Text(viewModel.overview?.masterchainSeqno.map { "LIVE · #\($0)" } ?? "LIVE")
                                     .font(.system(.caption2, design: .rounded, weight: .bold))
                                     .foregroundStyle(.secondary)
                             }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.primary.opacity(0.05))
+                            .clipShape(Capsule())
                         }
                         .padding(.horizontal, 4)
 

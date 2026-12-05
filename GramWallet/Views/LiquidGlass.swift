@@ -19,111 +19,80 @@ struct AppleSystemBlur: UIViewRepresentable {
     }
 }
 
-/// iOS 27 Liquid Glass circular button ported completely from `liquid-glass-kit/components/buttons.html`:
-/// - `.matte` base with horizontal-fading specular rim
-/// - `.sthumb > .lens` glass lens pops in on press/drag (`opacity` + `1.15` scale + inset glow)
-/// - Pulls & stretches toward your finger with spring return!
+/// Clean, non-stretching Liquid Glass circular button with crisp specular rim and spring press.
 struct StretchyGlassCircleButton: View {
     let icon: String
     var size: CGFloat = 58
     var iconSize: CGFloat = 20
     let action: () -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
-    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
-    @State private var isPressed = false
-    @State private var dragOffset: CGSize = .zero
-
-    private var stretchX: CGFloat {
-        let base: CGFloat = isPressed ? 1.15 : 1.0
-        return base + min(0.22, abs(dragOffset.width) * 0.004) - min(0.10, abs(dragOffset.height) * 0.002)
-    }
-
-    private var stretchY: CGFloat {
-        let base: CGFloat = isPressed ? 1.15 : 1.0
-        return base + min(0.22, abs(dragOffset.height) * 0.004) - min(0.10, abs(dragOffset.width) * 0.002)
-    }
-
     var body: some View {
-        let isDark = colorScheme == .dark
-        ZStack {
-            // Truly transparent clear glass (no muddy gray fill)
-            Circle()
-                .fill(isDark ? Color.white.opacity(isPressed ? 0.12 : 0.05) : Color.black.opacity(isPressed ? 0.08 : 0.035))
-                .overlay(
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(isDark ? 0.14 : 0.55),
-                                    Color.clear
-                                ],
-                                startPoint: .top,
-                                endPoint: .center
-                            )
-                        )
-                )
-                .overlay(
-                    Circle()
-                        .strokeBorder(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: isDark ? .white.opacity(0.32) : .white.opacity(0.9), location: 0.0),
-                                    .init(color: isDark ? .white.opacity(0.08) : .black.opacity(0.10), location: 1.0)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.9
-                        )
-                )
-                .shadow(color: .black.opacity(isDark ? 0.45 : 0.06), radius: 10, y: 4)
-
-            if isPressed {
-                Circle()
-                    .strokeBorder(isDark ? Color.white.opacity(0.55) : Color.black.opacity(0.22), lineWidth: 1.2)
-                    .transition(.opacity)
-            }
-
+        Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: iconSize, weight: .semibold, design: .rounded))
                 .foregroundStyle(.primary)
+                .frame(width: size, height: size)
         }
-        .frame(width: size, height: size)
-        .scaleEffect(x: stretchX, y: stretchY)
-        .offset(
-            x: (dragOffset.width * 0.30).clamped(to: -18...18),
-            y: (dragOffset.height * 0.30).clamped(to: -18...18)
-        )
-        .zIndex(isPressed ? 10 : 0)
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { value in
-                    if !isPressed {
-                        if hapticsEnabled {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        }
-                        withAnimation(.spring(response: 0.22, dampingFraction: 0.55)) {
-                            isPressed = true
-                        }
-                    }
-                    dragOffset = value.translation
-                }
-                .onEnded { value in
-                    let movedTooFar = hypot(value.translation.width, value.translation.height) > 80
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.42)) {
-                        isPressed = false
-                        dragOffset = .zero
-                    }
-                    if !movedTooFar {
-                        action()
-                    }
-                }
-        )
+        .buttonStyle(LiquidGlassCircleButtonStyle(size: size))
     }
 }
 
-/// Stretchy Liquid Glass pill button (from `buttons.html` `.matte.gb.pill`).
+private struct LiquidGlassCircleButtonStyle: ButtonStyle {
+    let size: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        let isDark = colorScheme == .dark
+        configuration.label
+            .background {
+                ZStack {
+                    AppleSystemBlur()
+                        .clipShape(Circle())
+                        .opacity(0.65)
+                    Circle()
+                        .fill(isDark ? Color.white.opacity(configuration.isPressed ? 0.14 : 0.06) : Color.white.opacity(configuration.isPressed ? 0.55 : 0.35))
+                        .overlay(
+                            Circle()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(isDark ? 0.16 : 0.65),
+                                            Color.clear
+                                        ],
+                                        startPoint: .top,
+                                        endPoint: .center
+                                    )
+                                )
+                        )
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    LinearGradient(
+                                        stops: [
+                                            .init(color: isDark ? .white.opacity(0.35) : .white.opacity(0.95), location: 0.0),
+                                            .init(color: isDark ? .white.opacity(0.08) : .black.opacity(0.10), location: 1.0)
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 0.9
+                                )
+                        )
+                        .shadow(color: .black.opacity(isDark ? 0.42 : 0.06), radius: 10, y: 4)
+                }
+            }
+            .scaleEffect(configuration.isPressed ? 0.93 : 1.0)
+            .animation(.spring(response: 0.26, dampingFraction: 0.72), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed && hapticsEnabled {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
+            }
+    }
+}
+
+/// Non-stretching Liquid Glass pill button.
 struct LiquidGlassPillButtonStyle: ButtonStyle {
     var prominent: Bool = false
     @Environment(\.colorScheme) private var colorScheme
@@ -132,10 +101,7 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let isDark = colorScheme == .dark
         configuration.label
-            .scaleEffect(
-                x: configuration.isPressed ? 1.05 : 1.0,
-                y: configuration.isPressed ? 0.94 : 1.0
-            )
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
             .background {
                 if prominent {
                     Capsule()
@@ -200,16 +166,33 @@ struct FlippingBlackWalletCard: View {
             : (shimmerPhase ? 0.45 : 0.18)
 
         ZStack {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [Color(white: 0.14), Color(white: 0.04), Color.black],
+                            colors: [Color(red: 0.08, green: 0.09, blue: 0.14), Color(white: 0.04), Color.black],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
                     )
+                    // Ambient holographic obsidian glow
                     .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        Color(red: 0.24, green: 0.45, blue: 0.98).opacity(0.22),
+                                        Color(red: 0.08, green: 0.72, blue: 0.92).opacity(0.08),
+                                        Color.clear
+                                    ],
+                                    center: UnitPoint(x: shimmerPhase ? 0.85 : 0.72, y: 0.18),
+                                    startRadius: 8,
+                                    endRadius: 210
+                                )
+                            )
+                    )
+                    // Dynamic specular sheen
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
                             .fill(
                                 RadialGradient(
                                     colors: [
@@ -223,24 +206,49 @@ struct FlippingBlackWalletCard: View {
                                 )
                             )
                     )
+                    // Subtle geometric watermark
+                    .overlay(alignment: .bottomTrailing) {
+                        Image("gllit_symbol")
+                            .resizable()
+                            .renderingMode(.template)
+                            .scaledToFit()
+                            .foregroundStyle(Color.white.opacity(0.035))
+                            .frame(width: 140, height: 140)
+                            .offset(x: 24, y: 24)
+                            .allowsHitTesting(false)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [Color.white.opacity(0.32), Color.white.opacity(0.06)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
+                                    colors: [
+                                        Color.white.opacity(0.40),
+                                        Color(red: 0.35, green: 0.65, blue: 1.0).opacity(0.28),
+                                        Color.white.opacity(0.08)
+                                    ],
+                                    startPoint: shimmerPhase ? .topLeading : .bottomLeading,
+                                    endPoint: shimmerPhase ? .bottomTrailing : .topTrailing
                                 ),
-                                lineWidth: 1.0
+                                lineWidth: 1.1
                             )
                     )
 
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(Color.green)
+                            .frame(width: 6, height: 6)
+                            .shadow(color: .green.opacity(0.8), radius: 4)
+
                         Text(walletName.uppercased())
                             .font(.caption.weight(.semibold))
                             .tracking(1.1)
-                            .foregroundStyle(Color.white.opacity(0.62))
+                            .foregroundStyle(Color.white.opacity(0.72))
+
+                        Image(systemName: "wave.3.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.45))
 
                         Spacer()
 
@@ -677,6 +685,7 @@ struct SwapComingSoonView: View {
 /// Sparkle burst animation overlay when tapping the GLLIT logo.
 struct SparkleBurstView: View {
     let trigger: Int
+    @State private var isVisible = false
     @State private var animate = false
 
     var body: some View {
@@ -691,12 +700,13 @@ struct SparkleBurstView: View {
                         y: animate ? CGFloat(sin(angle)) * 28 : 0
                     )
                     .scaleEffect(animate ? 0.2 : 1.0)
-                    .opacity(animate ? 0.0 : 0.9)
+                    .opacity(isVisible ? (animate ? 0.0 : 0.9) : 0.0)
             }
         }
         .allowsHitTesting(false)
         .onChange(of: trigger) { _, _ in
             animate = false
+            isVisible = true
             withAnimation(.easeOut(duration: 0.55)) {
                 animate = true
             }
