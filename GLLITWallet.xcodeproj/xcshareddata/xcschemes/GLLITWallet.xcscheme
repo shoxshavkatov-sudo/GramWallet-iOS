@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "616C2A5394179FDF13D9FEE1"
-               BuildableName = "TonNova.app"
-               BlueprintName = "TonNova"
-               ReferencedContainer = "container:TonNova.xcodeproj">
+               BlueprintIdentifier = "D4F69470385EA0DE2CBA503C"
+               BuildableName = "GLLITWallet.app"
+               BlueprintName = "GLLITWallet"
+               ReferencedContainer = "container:GLLITWallet.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,10 +32,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "616C2A5394179FDF13D9FEE1"
-            BuildableName = "TonNova.app"
-            BlueprintName = "TonNova"
-            ReferencedContainer = "container:TonNova.xcodeproj">
+            BlueprintIdentifier = "D4F69470385EA0DE2CBA503C"
+            BuildableName = "GLLITWallet.app"
+            BlueprintName = "GLLITWallet"
+            ReferencedContainer = "container:GLLITWallet.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -55,10 +55,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "616C2A5394179FDF13D9FEE1"
-            BuildableName = "TonNova.app"
-            BlueprintName = "TonNova"
-            ReferencedContainer = "container:TonNova.xcodeproj">
+            BlueprintIdentifier = "D4F69470385EA0DE2CBA503C"
+            BuildableName = "GLLITWallet.app"
+            BlueprintName = "GLLITWallet"
+            ReferencedContainer = "container:GLLITWallet.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <CommandLineArguments>
@@ -74,10 +74,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "616C2A5394179FDF13D9FEE1"
-            BuildableName = "TonNova.app"
-            BlueprintName = "TonNova"
-            ReferencedContainer = "container:TonNova.xcodeproj">
+            BlueprintIdentifier = "D4F69470385EA0DE2CBA503C"
+            BuildableName = "GLLITWallet.app"
+            BlueprintName = "GLLITWallet"
+            ReferencedContainer = "container:GLLITWallet.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

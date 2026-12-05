@@ -5,43 +5,37 @@ struct OnboardingView: View {
     @State private var showImportSheet = false
     @State private var seedInput = ""
 
-    private let tgBg = Color(red: 0.055, green: 0.086, blue: 0.129)      // #0E1621
-    private let tgCard = Color(red: 0.090, green: 0.129, blue: 0.169)    // #17212B
-    private let tgBlue = Color(red: 0.165, green: 0.671, blue: 0.933)    // #2AABEE
-
     var body: some View {
         ZStack {
-            tgBg.ignoresSafeArea()
+            Color.black.ignoresSafeArea()
+
+            // Subtle ambient glow behind GLLIT logo for Liquid Glass refraction
+            Circle()
+                .fill(Color.white.opacity(0.08))
+                .frame(width: 240, height: 240)
+                .blur(radius: 60)
+                .offset(y: -120)
 
             VStack(spacing: 28) {
                 Spacer()
 
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [tgBlue.opacity(0.28), tgBlue.opacity(0.06)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 124, height: 124)
-
-                    Image("gram_logo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 82, height: 82)
-                        .clipShape(Circle())
-                }
+                Image("gllit_logo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 112, height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .overlay(LiquidGlassRim(cornerRadius: 28))
+                    .shadow(color: .white.opacity(0.12), radius: 24)
 
                 VStack(spacing: 10) {
-                    Text("TonNova")
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                    Text("GLLIT WALLET")
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .tracking(1.2)
                         .foregroundStyle(.white)
-                    Text("Кошелёк в сети TON Mainnet\nWallet v4R2 · TON и GRAM")
+                    Text("TON Mainnet · Wallet v4R2\nTON и GRAM в едином стекле")
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(Color.white.opacity(0.62))
+                        .foregroundStyle(Color.white.opacity(0.55))
                 }
 
                 if let error = viewModel.errorMessage {
@@ -54,13 +48,13 @@ struct OnboardingView: View {
 
                 Spacer()
 
-                VStack(spacing: 12) {
+                VStack(spacing: 14) {
                     Button {
                         Task { await viewModel.createNewWallet() }
                     } label: {
                         HStack(spacing: 8) {
                             if viewModel.isLoading {
-                                ProgressView().tint(.white)
+                                ProgressView().tint(.black)
                             } else {
                                 Image(systemName: "plus.circle.fill")
                                 Text("Создать новый кошелёк")
@@ -69,10 +63,9 @@ struct OnboardingView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 54)
-                        .background(tgBlue)
-                        .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .foregroundStyle(.black)
                     }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
                     .disabled(viewModel.isLoading)
 
                     Button {
@@ -82,14 +75,13 @@ struct OnboardingView: View {
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                             .frame(height: 54)
-                            .background(tgCard)
-                            .foregroundStyle(tgBlue)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .foregroundStyle(.white)
                     }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
                     .disabled(viewModel.isLoading)
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 32)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 34)
             }
         }
         .sheet(isPresented: $showImportSheet) {
@@ -97,16 +89,16 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Введите 24 слова сид-фразы через пробел:")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.white.opacity(0.6))
 
                     TextEditor(text: $seedInput)
                         .font(.system(.body, design: .monospaced))
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
-                        .padding(10)
+                        .scrollContentBackground(.hidden)
+                        .padding(12)
                         .frame(height: 160)
-                        .background(tgCard)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .liquidGlassCard(cornerRadius: 16)
 
                     if let error = viewModel.errorMessage {
                         Text(error)
@@ -125,21 +117,21 @@ struct OnboardingView: View {
                         Text("Подключить кошелёк")
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(tgBlue)
-                            .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .frame(height: 52)
+                            .foregroundStyle(.black)
                     }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
 
                     Spacer()
                 }
                 .padding()
-                .background(tgBg.ignoresSafeArea())
+                .background(Color.black.ignoresSafeArea())
                 .navigationTitle("Импорт кошелька")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Закрыть") { showImportSheet = false }
+                            .foregroundStyle(.white)
                     }
                 }
             }

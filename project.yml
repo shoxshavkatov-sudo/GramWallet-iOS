@@ -1,21 +1,21 @@
-name: TonNova
+name: GLLITWallet
 options:
-  bundleIdPrefix: com.tonnova
+  bundleIdPrefix: com.gllit
   deploymentTarget:
     iOS: "17.0"
 packages:
   GramCore:
     path: GramCore
 targets:
-  TonNova:
+  GLLITWallet:
     type: application
     platform: iOS
     sources:
       - path: GramWallet
     settings:
       base:
-        PRODUCT_NAME: TonNova
-        PRODUCT_BUNDLE_IDENTIFIER: com.tonnova.wallet
+        PRODUCT_NAME: GLLITWallet
+        PRODUCT_BUNDLE_IDENTIFIER: com.gllit.wallet
         INFOPLIST_FILE: GramWallet/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "6.0"
@@ -28,10 +28,10 @@ targets:
       - package: GramCore
         product: GramCore
 schemes:
-  TonNova:
+  GLLITWallet:
     build:
       targets:
-        TonNova: all
+        GLLITWallet: all
     run:
       config: Debug
     archive:

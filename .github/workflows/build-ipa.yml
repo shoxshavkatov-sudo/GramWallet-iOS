@@ -1,4 +1,4 @@
-name: Build TonNova IPA
+name: Build GLLIT WALLET IPA
 
 on:
   workflow_dispatch:
@@ -29,8 +29,8 @@ jobs:
           rm -rf build
           mkdir -p build/Payload
           xcodebuild \
-            -project TonNova.xcodeproj \
-            -scheme TonNova \
+            -project GLLITWallet.xcodeproj \
+            -scheme GLLITWallet \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build/DerivedData \
@@ -38,12 +38,12 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             build
-          cp -R build/DerivedData/Build/Products/Release-iphoneos/TonNova.app build/Payload/
-          (cd build && zip -qry TonNova.ipa Payload)
-          ls -lh build/TonNova.ipa
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/GLLITWallet.app build/Payload/
+          (cd build && zip -qry GLLITWallet.ipa Payload)
+          ls -lh build/GLLITWallet.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TonNova-ipa
-          path: build/TonNova.ipa
+          name: GLLITWallet-ipa
+          path: build/GLLITWallet.ipa

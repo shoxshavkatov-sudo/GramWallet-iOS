@@ -9,31 +9,32 @@ struct DashboardView: View {
     @State private var showSeed = false
     @State private var copiedAddress = false
 
-    private let tgBg = Color(red: 0.055, green: 0.086, blue: 0.129)      // #0E1621
-    private let tgCard = Color(red: 0.090, green: 0.129, blue: 0.169)    // #17212B
-    private let tgBlue = Color(red: 0.165, green: 0.671, blue: 0.933)    // #2AABEE
-
     var body: some View {
-        TabView(selection: $selectedTab) {
-            walletTab
-                .tabItem {
-                    Label("Кошелёк", systemImage: "wallet.pass.fill")
-                }
-                .tag(0)
+        ZStack(alignment: .bottom) {
+            Color.black.ignoresSafeArea()
 
-            historyTab
-                .tabItem {
-                    Label("История", systemImage: "clock.arrow.circlepath")
-                }
-                .tag(1)
+            // Subtle ambient highlight for Liquid Glass depth
+            Circle()
+                .fill(Color.white.opacity(0.06))
+                .frame(width: 280, height: 280)
+                .blur(radius: 80)
+                .offset(y: -260)
+                .allowsHitTesting(false)
 
-            settingsTab
-                .tabItem {
-                    Label("Настройки", systemImage: "gearshape.fill")
+            Group {
+                switch selectedTab {
+                case 0:
+                    walletTab
+                case 1:
+                    historyTab
+                default:
+                    settingsTab
                 }
-                .tag(2)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            LiquidGlassTabBar(selectedTab: $selectedTab)
         }
-        .tint(tgBlue)
         .sheet(isPresented: $showSend) {
             SendView()
         }
@@ -45,26 +46,27 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Tab 1: Wallet
+    // MARK: - Tab 0: Wallet
     private var walletTab: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 20) {
                     networkBadge
 
-                    // Hero Balance
-                    VStack(spacing: 8) {
-                        Text("Общий баланс")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.white.opacity(0.55))
+                    // Hero Balance Card
+                    VStack(spacing: 10) {
+                        Text("ОБЩИЙ БАЛАНС")
+                            .font(.caption.weight(.semibold))
+                            .tracking(1.1)
+                            .foregroundStyle(Color.white.opacity(0.48))
 
                         Text(String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0))
-                            .font(.system(size: 40, weight: .bold, design: .rounded))
+                            .font(.system(size: 42, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
 
                         Text(String(format: "%.4f TON", viewModel.overview?.tonBalance ?? 0))
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(tgBlue)
+                            .foregroundStyle(Color.white.opacity(0.75))
 
                         Button {
                             UIPasteboard.general.string = viewModel.friendlyAddress
@@ -74,36 +76,38 @@ struct DashboardView: View {
                             }
                         } label: {
                             HStack(spacing: 6) {
-                                Text(copiedAddress ? "Адрес скопирован!" : shortAddress(viewModel.friendlyAddress))
+                                Text(copiedAddress ? "Скопировано!" : shortAddress(viewModel.friendlyAddress))
                                     .font(.caption.monospaced())
                                 Image(systemName: copiedAddress ? "checkmark" : "doc.on.doc")
                                     .font(.caption2)
                             }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(tgCard)
-                            .foregroundStyle(copiedAddress ? .green : Color.white.opacity(0.75))
-                            .clipShape(Capsule())
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .foregroundStyle(copiedAddress ? .green : Color.white.opacity(0.8))
                         }
-                        .padding(.top, 2)
+                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
+                        .padding(.top, 4)
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                    .liquidGlassCard(cornerRadius: 26)
 
-                    // Circular Action Buttons (Telegram @wallet style)
+                    // Circular Liquid Glass Action Buttons
                     HStack(spacing: 22) {
-                        tgActionButton(title: "Отправить", icon: "arrow.up") {
+                        glassActionButton(title: "Отправить", icon: "arrow.up") {
                             showSend = true
                         }
-                        tgActionButton(title: "Получить", icon: "arrow.down") {
+                        glassActionButton(title: "Получить", icon: "arrow.down") {
                             showReceive = true
                         }
-                        tgActionButton(title: "QR-код", icon: "qrcode") {
+                        glassActionButton(title: "QR-код", icon: "qrcode") {
                             showReceive = true
                         }
-                        tgActionButton(title: "Обновить", icon: "arrow.clockwise") {
+                        glassActionButton(title: "Обновить", icon: "arrow.clockwise") {
                             Task { await viewModel.refresh() }
                         }
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 4)
 
                     if let banner = viewModel.statusBanner {
                         Text(banner)
@@ -111,8 +115,7 @@ struct DashboardView: View {
                             .foregroundStyle(.green)
                             .padding(12)
                             .frame(maxWidth: .infinity)
-                            .background(Color.green.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .liquidGlassCard(cornerRadius: 14)
                     }
 
                     if let error = viewModel.errorMessage {
@@ -121,15 +124,14 @@ struct DashboardView: View {
                             .foregroundStyle(.red)
                             .padding(12)
                             .frame(maxWidth: .infinity)
-                            .background(Color.red.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .liquidGlassCard(cornerRadius: 14)
                     }
 
-                    // Assets Section with real downloaded logos
+                    // Assets Section
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Активы")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.white.opacity(0.6))
+                            .foregroundStyle(Color.white.opacity(0.55))
                             .padding(.horizontal, 4)
 
                         VStack(spacing: 0) {
@@ -141,7 +143,7 @@ struct DashboardView: View {
                                 decimals: 4,
                                 usdPrice: viewModel.overview?.tonUSDPrice ?? 0
                             )
-                            Divider().background(Color.white.opacity(0.07)).padding(.leading, 66)
+                            Divider().background(Color.white.opacity(0.08)).padding(.leading, 66)
                             assetRow(
                                 imageName: "gram_logo",
                                 name: "Gram",
@@ -151,31 +153,39 @@ struct DashboardView: View {
                                 usdPrice: viewModel.overview?.gramUSDPrice ?? 0
                             )
                         }
-                        .background(tgCard)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .liquidGlassCard(cornerRadius: 22)
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.top, 10)
+                .padding(.bottom, 96)
             }
-            .background(tgBg.ignoresSafeArea())
-            .navigationTitle("TonNova")
+            .background(Color.black.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Image("gram_logo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 26, height: 26)
-                        .clipShape(Circle())
+                    HStack(spacing: 8) {
+                        Image("gllit_logo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 28, height: 28)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        Text("GLLIT WALLET")
+                            .font(.headline.weight(.bold))
+                            .tracking(0.6)
+                            .foregroundStyle(.white)
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showSeed = true
                     } label: {
                         Image(systemName: "key.fill")
-                            .foregroundStyle(tgBlue)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 36, height: 36)
                     }
+                    .buttonStyle(LiquidGlassCircleButtonStyle())
                 }
             }
             .refreshable {
@@ -184,7 +194,7 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Tab 2: History
+    // MARK: - Tab 1: History
     private var historyTab: some View {
         NavigationStack {
             ScrollView {
@@ -197,7 +207,7 @@ struct DashboardView: View {
                                 .foregroundStyle(Color.white.opacity(0.3))
                             Text("Транзакций пока нет")
                                 .font(.headline)
-                                .foregroundStyle(Color.white.opacity(0.75))
+                                .foregroundStyle(Color.white.opacity(0.8))
                             Text("Пополните кошелёк на ваш адрес UQ... в сети TON Mainnet")
                                 .font(.caption)
                                 .multilineTextAlignment(.center)
@@ -205,19 +215,18 @@ struct DashboardView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 48)
-                        .background(tgCard)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .liquidGlassCard(cornerRadius: 22)
                     } else {
                         VStack(spacing: 0) {
                             ForEach(Array(txs.enumerated()), id: \.element.id) { idx, tx in
                                 HStack(spacing: 12) {
                                     ZStack {
                                         Circle()
-                                            .fill((tx.isIncoming ? Color.green : tgBlue).opacity(0.16))
+                                            .fill((tx.isIncoming ? Color.green : Color.white).opacity(0.14))
                                             .frame(width: 40, height: 40)
                                         Image(systemName: tx.isIncoming ? "arrow.down.left" : "arrow.up.right")
                                             .font(.subheadline.weight(.bold))
-                                            .foregroundStyle(tx.isIncoming ? .green : tgBlue)
+                                            .foregroundStyle(tx.isIncoming ? .green : .white)
                                     }
 
                                     VStack(alignment: .leading, spacing: 2) {
@@ -230,7 +239,7 @@ struct DashboardView: View {
                                         if let comment = tx.comment, !comment.isEmpty {
                                             Text(comment)
                                                 .font(.caption)
-                                                .foregroundStyle(tgBlue)
+                                                .foregroundStyle(Color.white.opacity(0.75))
                                         }
                                     }
 
@@ -244,17 +253,18 @@ struct DashboardView: View {
                                 .padding(.vertical, 12)
 
                                 if idx < txs.count - 1 {
-                                    Divider().background(Color.white.opacity(0.07)).padding(.leading, 66)
+                                    Divider().background(Color.white.opacity(0.08)).padding(.leading, 66)
                                 }
                             }
                         }
-                        .background(tgCard)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .liquidGlassCard(cornerRadius: 22)
                     }
                 }
-                .padding()
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 96)
             }
-            .background(tgBg.ignoresSafeArea())
+            .background(Color.black.ignoresSafeArea())
             .navigationTitle("История")
             .navigationBarTitleDisplayMode(.inline)
             .refreshable {
@@ -263,89 +273,84 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Tab 3: Settings
+    // MARK: - Tab 2: Settings
     private var settingsTab: some View {
         NavigationStack {
-            List {
-                Section("Сеть TON") {
-                    HStack {
-                        Text("Сеть")
-                        Spacer()
-                        Text("TON Mainnet")
-                            .foregroundStyle(.green)
+            ScrollView {
+                VStack(spacing: 16) {
+                    VStack(spacing: 0) {
+                        settingsRow(title: "Сеть", value: "TON Mainnet", valueColor: .green)
+                        Divider().background(Color.white.opacity(0.08))
+                        settingsRow(
+                            title: "Статус узла",
+                            value: viewModel.overview?.masterchainSeqno.map { "Подключено · #\($0)" }
+                                ?? (viewModel.overview?.isConnected == true ? "Подключено" : "Проверка..."),
+                            valueColor: viewModel.overview?.isConnected == true ? .green : .secondary
+                        )
+                        Divider().background(Color.white.opacity(0.08))
+                        settingsRow(title: "Контракт", value: "Wallet v4R2", valueColor: .secondary)
                     }
-                    HStack {
-                        Text("Статус узла")
-                        Spacer()
-                        if let seqno = viewModel.overview?.masterchainSeqno {
-                            Text("Подключено · #\(seqno)")
-                                .foregroundStyle(.green)
-                        } else if viewModel.overview?.isConnected == true {
-                            Text("Подключено")
-                                .foregroundStyle(.green)
-                        } else {
-                            Text("Проверка...")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    HStack {
-                        Text("Версия контракта")
-                        Spacer()
-                        Text("Wallet v4R2")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .listRowBackground(tgCard)
+                    .liquidGlassCard(cornerRadius: 22)
 
-                Section("Адреса") {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Основной (UQ...)")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Адрес (UQ...)")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.white.opacity(0.5))
                         Text(viewModel.friendlyAddress)
                             .font(.caption2.monospaced())
+                            .foregroundStyle(.white)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .liquidGlassCard(cornerRadius: 22)
                     .onTapGesture {
                         UIPasteboard.general.string = viewModel.friendlyAddress
                     }
-                }
-                .listRowBackground(tgCard)
 
-                Section("Безопасность") {
-                    Button {
-                        showSeed = true
-                    } label: {
-                        Label("Показать 24 слова", systemImage: "key.fill")
-                            .foregroundStyle(tgBlue)
-                    }
+                    VStack(spacing: 12) {
+                        Button {
+                            showSeed = true
+                        } label: {
+                            Label("Показать 24 слова", systemImage: "key.fill")
+                                .fontWeight(.semibold)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 50)
+                                .foregroundStyle(.white)
+                        }
+                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
 
-                    Button(role: .destructive) {
-                        viewModel.logout()
-                    } label: {
-                        Label("Выйти из кошелька", systemImage: "rectangle.portrait.and.arrow.right")
+                        Button {
+                            viewModel.logout()
+                        } label: {
+                            Label("Выйти из кошелька", systemImage: "rectangle.portrait.and.arrow.right")
+                                .fontWeight(.semibold)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 50)
+                                .foregroundStyle(.red)
+                        }
+                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
                     }
                 }
-                .listRowBackground(tgCard)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 96)
             }
-            .scrollContentBackground(.hidden)
-            .background(tgBg.ignoresSafeArea())
+            .background(Color.black.ignoresSafeArea())
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.inline)
         }
     }
 
-    // MARK: - Components
+    // MARK: - Helpers
     private var networkBadge: some View {
         HStack(spacing: 6) {
             if viewModel.isLoading {
-                ProgressView().scaleEffect(0.65)
+                ProgressView().scaleEffect(0.65).tint(.white)
                 Text("Синхронизация с TON Mainnet...")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(tgBlue)
+                    .foregroundStyle(.white)
             } else if viewModel.overview?.isConnected == true {
-                Circle()
-                    .fill(Color.green)
-                    .frame(width: 7, height: 7)
+                Circle().fill(Color.green).frame(width: 7, height: 7)
                 if let seq = viewModel.overview?.masterchainSeqno {
                     Text("TON Mainnet · Блок #\(seq)")
                         .font(.caption.weight(.medium))
@@ -356,35 +361,30 @@ struct DashboardView: View {
                         .foregroundStyle(.green)
                 }
             } else {
-                Circle()
-                    .fill(Color.orange)
-                    .frame(width: 7, height: 7)
+                Circle().fill(Color.orange).frame(width: 7, height: 7)
                 Text("Нет связи с TON Mainnet")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.orange)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 5)
-        .background((viewModel.overview?.isConnected == true ? Color.green : tgBlue).opacity(0.12))
-        .clipShape(Capsule())
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .liquidGlassCard(cornerRadius: 999)
     }
 
-    private func tgActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                ZStack {
-                    Circle()
-                        .fill(tgBlue)
-                        .frame(width: 52, height: 52)
-                    Image(systemName: icon)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.white)
-                }
-                Text(title)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.white.opacity(0.85))
+    private func glassActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 8) {
+            Button(action: action) {
+                Image(systemName: icon)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
             }
+            .buttonStyle(LiquidGlassCircleButtonStyle())
+
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Color.white.opacity(0.8))
         }
     }
 
@@ -426,6 +426,19 @@ struct DashboardView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+    }
+
+    private func settingsRow(title: String, value: String, valueColor: Color) -> some View {
+        HStack {
+            Text(title)
+                .foregroundStyle(.white)
+            Spacer()
+            Text(value)
+                .foregroundStyle(valueColor)
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
     }
 
     private func shortAddress(_ addr: String) -> String {
