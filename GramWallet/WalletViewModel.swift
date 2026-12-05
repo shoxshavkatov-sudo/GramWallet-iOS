@@ -7,6 +7,7 @@ struct TonConnectRequest: Identifiable {
     let manifestURL: String
     var dAppName: String
     var dAppURL: String
+    var tonProofPayload: String?
 }
 
 struct PendingTransferRequest: Identifiable {
@@ -31,9 +32,11 @@ final class WalletViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var statusBanner: String?
 
+    let tonConnect = TonConnectService()
     private let client = TonMainnetClient()
 
     init() {
+        tonConnect.attach(viewModel: self)
         let saved = KeychainStorage.loadWallets()
         self.wallets = saved
         if let first = saved.first {
@@ -179,31 +182,36 @@ final class WalletViewModel: ObservableObject {
     func handleIncomingURL(_ url: URL) {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         let scheme = (components.scheme ?? "").lowercased()
+        let items = components.queryItems ?? []
 
         if scheme == "ton" {
             // ton://transfer/<address>?amount=<nanotons>&text=<comment>
             let dest = url.lastPathComponent
-            let items = components.queryItems ?? []
             let rawAmount = items.first(where: { $0.name == "amount" })?.value.flatMap(UInt64.init)
             let amountStr = rawAmount.map { String(format: "%.4f", Double($0) / 1_000_000_000.0) } ?? ""
             let comment = items.first(where: { $0.name == "text" })?.value ?? ""
             pendingTransfer = PendingTransferRequest(destination: dest, amount: amountStr, comment: comment)
-        } else if scheme == "tc" {
+        } else if scheme == "tc" || scheme == "tonconnect" || scheme == "gllit" || (items.contains(where: { $0.name == "v" }) && items.contains(where: { $0.name == "id" })) {
             // tc://?v=2&id=<clientId>&r=<json>
-            let items = components.queryItems ?? []
-            let clientId = items.first(where: { $0.name == "id" })?.value ?? UUID().uuidString
+            guard let clientId = items.first(where: { $0.name == "id" })?.value, !clientId.isEmpty else { return }
             var manifestURL = ""
+            var proofPayload: String? = nil
             if let rStr = items.first(where: { $0.name == "r" })?.value,
                let rData = rStr.data(using: .utf8),
-               let json = try? JSONSerialization.jsonObject(with: rData) as? [String: Any],
-               let m = json["manifestUrl"] as? String {
-                manifestURL = m
+               let json = try? JSONSerialization.jsonObject(with: rData) as? [String: Any] {
+                manifestURL = (json["manifestUrl"] as? String) ?? ""
+                if let reqItems = json["items"] as? [[String: Any]] {
+                    for item in reqItems where (item["name"] as? String) == "ton_proof" {
+                        proofPayload = item["payload"] as? String
+                    }
+                }
             }
             var req = TonConnectRequest(
                 id: clientId,
                 manifestURL: manifestURL,
                 dAppName: URL(string: manifestURL)?.host ?? "TON dApp",
-                dAppURL: manifestURL
+                dAppURL: manifestURL,
+                tonProofPayload: proofPayload
             )
             pendingTonConnect = req
 
@@ -224,8 +232,39 @@ final class WalletViewModel: ObservableObject {
     }
 
     func approveTonConnect(_ request: TonConnectRequest) {
-        statusBanner = "Подключено к \(request.dAppName) (TON Connect)"
+        guard let wallet else {
+            errorMessage = "Сначала создайте или импортируйте кошелёк"
+            pendingTonConnect = nil
+            return
+        }
         pendingTonConnect = nil
+        Task {
+            do {
+                try await tonConnect.connect(wallet: wallet, request: request)
+            } catch {
+                errorMessage = "Не удалось подключиться к dApp: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func approveDAppTransaction() {
+        guard let wallet else { return }
+        Task {
+            isSending = true
+            defer { isSending = false }
+            do {
+                try await tonConnect.approvePendingTransaction(wallet: wallet, client: client)
+                await refresh()
+            } catch {
+                errorMessage = "Ошибка dApp транзакции: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func rejectDAppTransaction() {
+        Task {
+            await tonConnect.rejectPendingTransaction()
+        }
     }
 
     func logout() {

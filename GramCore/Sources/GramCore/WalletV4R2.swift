@@ -139,4 +139,97 @@ public struct WalletV4R2: Sendable {
 
         return extMsgBuilder.endCell().toBOC(hasIdx: false, hasCRC32: true)
     }
+
+    /// Returns base64-encoded StateInit BOC (used by TON Connect v2 ton_addr).
+    public func stateInitBOCBase64() throws -> String {
+        let stateInit = try Self.buildStateInit(publicKey: publicKey, subwalletId: subwalletId)
+        return stateInit.toBOC(hasIdx: false, hasCRC32: true).base64EncodedString()
+    }
+
+    /// Signs arbitrary bytes using the wallet's Ed25519 private key (used for ton_proof).
+    public func sign(_ data: Data) throws -> Data {
+        try privateKey.signature(for: data)
+    }
+
+    /// Creates a signed external-in BOC for a TON Connect dApp transaction (up to 4 messages).
+    public func createDAppTransferBOC(
+        messages: [(destination: TonAddress, amountNanotons: UInt64, bounce: Bool, payloadBase64: String?, stateInitBase64: String?)],
+        seqno: UInt32,
+        validUntil: UInt32? = nil
+    ) throws -> Data {
+        let exp = validUntil ?? (UInt32(Date().timeIntervalSince1970) + 300)
+        let signingBuilder = try CellBuilder()
+            .storeUInt(UInt64(subwalletId), bits: 32)
+            .storeUInt(UInt64(exp), bits: 32)
+            .storeUInt(UInt64(seqno), bits: 32)
+            .storeUInt(0, bits: 8) // op = 0
+
+        var internalCells: [Cell] = []
+        for msg in messages.prefix(4) {
+            let b = try CellBuilder()
+                .storeBit(false)
+                .storeBit(true)
+                .storeBit(msg.bounce)
+                .storeBit(false)
+                .storeAddress(nil)
+                .storeAddress(msg.destination)
+                .storeCoins(msg.amountNanotons)
+                .storeBit(false)
+                .storeCoins(0)
+                .storeCoins(0)
+                .storeUInt(0, bits: 64)
+                .storeUInt(0, bits: 32)
+
+            if let siB64 = msg.stateInitBase64,
+               let siData = Data(base64Encoded: siB64),
+               let siCell = try? Cell.fromBOC(siData) {
+                try b.storeBit(true).storeBit(true).storeRef(siCell)
+            } else {
+                try b.storeBit(false)
+            }
+
+            if let pB64 = msg.payloadBase64,
+               let pData = Data(base64Encoded: pB64),
+               let pCell = try? Cell.fromBOC(pData) {
+                try b.storeBit(true).storeRef(pCell)
+            } else {
+                try b.storeBit(false)
+            }
+
+            let cell = b.endCell()
+            internalCells.append(cell)
+            try signingBuilder.storeUInt(3, bits: 8).storeRef(cell)
+        }
+
+        let signingBody = signingBuilder.endCell()
+        let signature = try privateKey.signature(for: signingBody.hash())
+
+        let signedBuilder = try CellBuilder()
+            .storeBytes(signature)
+            .storeUInt(UInt64(subwalletId), bits: 32)
+            .storeUInt(UInt64(exp), bits: 32)
+            .storeUInt(UInt64(seqno), bits: 32)
+            .storeUInt(0, bits: 8)
+
+        for cell in internalCells {
+            try signedBuilder.storeUInt(3, bits: 8).storeRef(cell)
+        }
+        let signedBody = signedBuilder.endCell()
+
+        let extMsgBuilder = try CellBuilder()
+            .storeUInt(2, bits: 2)
+            .storeAddress(nil)
+            .storeAddress(address)
+            .storeCoins(0)
+
+        if seqno == 0 {
+            let stateInit = try Self.buildStateInit(publicKey: publicKey, subwalletId: subwalletId)
+            try extMsgBuilder.storeBit(true).storeBit(true).storeRef(stateInit)
+        } else {
+            try extMsgBuilder.storeBit(false)
+        }
+
+        try extMsgBuilder.storeBit(true).storeRef(signedBody)
+        return extMsgBuilder.endCell().toBOC(hasIdx: false, hasCRC32: true)
+    }
 }

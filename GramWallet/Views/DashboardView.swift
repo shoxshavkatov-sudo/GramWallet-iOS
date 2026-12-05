@@ -45,6 +45,7 @@ struct DashboardView: View {
     @State private var showAddSeedBackup = false
     @State private var showImportWallet = false
     @State private var selectedAsset: WalletAssetItem?
+    @State private var selectedTransaction: TonTransaction?
     @State private var newWalletWords: [String] = []
     @State private var importSeedText = ""
     @State private var copiedAddress = false
@@ -150,7 +151,9 @@ struct DashboardView: View {
                     Spacer()
                     Image("gllit_symbol")
                         .resizable()
+                        .renderingMode(.template)
                         .scaledToFit()
+                        .foregroundStyle(.primary)
                         .frame(width: 68, height: 68)
 
                     VStack(spacing: 6) {
@@ -202,6 +205,67 @@ struct DashboardView: View {
                 }
             }
         }
+        .sheet(item: Binding(
+            get: { viewModel.tonConnect.pendingDAppTx },
+            set: { viewModel.tonConnect.pendingDAppTx = $0 }
+        )) { dappTx in
+            NavigationStack {
+                VStack(spacing: 18) {
+                    Image(systemName: "signature")
+                        .font(.system(size: 40, weight: .semibold))
+                        .foregroundStyle(.blue)
+                        .padding(.top, 24)
+
+                    Text("Подтвердить транзакцию")
+                        .font(.system(.title2, design: .rounded, weight: .bold))
+                    Text("Запрос от \(dappTx.session.dAppName)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(dappTx.messages) { msg in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(format: "%.4f GRAM", Double(msg.amountNanotons) / 1_000_000_000.0))
+                                    .font(.headline.monospacedDigit())
+                                Text(msg.address)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(rowBg)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                    }
+                    .padding(.horizontal, 20)
+
+                    Spacer()
+
+                    Button {
+                        viewModel.approveDAppTransaction()
+                    } label: {
+                        Text("Подписать и отправить")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(colorScheme == .dark ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                }
+                .background(screenBg.ignoresSafeArea())
+                .navigationTitle("dApp Запрос")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Отклонить") { viewModel.rejectDAppTransaction() }
+                    }
+                }
+            }
+        }
         .overlay {
             if viewModel.showWalletReveal {
                 WalletRevealOverlay(
@@ -233,7 +297,9 @@ struct DashboardView: View {
                             ZStack {
                                 Image("gllit_symbol")
                                     .resizable()
+                                    .renderingMode(.template)
                                     .scaledToFit()
+                                    .foregroundStyle(.primary)
                                     .frame(width: 28, height: 28)
                                 SparkleBurstView(trigger: sparkleTrigger)
                             }
@@ -303,16 +369,6 @@ struct DashboardView: View {
                     .padding(.vertical, 2)
                     .offset(y: appeared ? 0 : 18)
                     .opacity(appeared ? 1 : 0)
-
-                    if let banner = viewModel.statusBanner {
-                        Text(banner)
-                            .font(.footnote)
-                            .foregroundStyle(.green)
-                            .padding(12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(rowBg)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
 
                     if let error = viewModel.errorMessage {
                         Text(error)
@@ -406,31 +462,46 @@ struct DashboardView: View {
                 } else {
                     Section("Последние операции") {
                         ForEach(txs) { tx in
-                            HStack(spacing: 12) {
-                                Image(systemName: tx.isIncoming ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
-                                    .font(.title2)
-                                    .foregroundStyle(tx.isIncoming ? .green : .primary)
+                            Button {
+                                selectedTransaction = tx
+                                if hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: tx.isIncoming ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
+                                        .font(.title2)
+                                        .foregroundStyle(tx.isIncoming ? .green : .primary)
 
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(tx.isIncoming ? "Получено" : "Отправлено")
-                                        .font(.subheadline.weight(.semibold))
-                                    Text(shortAddress(tx.counterparty))
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(.secondary)
-                                    if let comment = tx.comment, !comment.isEmpty {
-                                        Text(comment)
-                                            .font(.caption)
-                                            .foregroundStyle(.blue)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(tx.isIncoming ? "Получено" : "Отправлено")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text(shortAddress(tx.counterparty))
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(.secondary)
+                                        if let comment = tx.comment, !comment.isEmpty {
+                                            Text(comment)
+                                                .font(.caption)
+                                                .foregroundStyle(.blue)
+                                                .lineLimit(1)
+                                        }
+                                    }
+
+                                    Spacer()
+
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text("\(tx.isIncoming ? "+" : "-")\(String(format: "%.4f", tx.amountTON)) GRAM")
+                                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                                            .foregroundStyle(tx.isIncoming ? .green : .primary)
+                                        Text(tx.timestamp.formatted(date: .abbreviated, time: .shortened))
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
                                     }
                                 }
-
-                                Spacer()
-
-                                Text("\(tx.isIncoming ? "+" : "-")\(String(format: "%.4f", tx.amountTON)) TON")
-                                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                                    .foregroundStyle(tx.isIncoming ? .green : .primary)
+                                .padding(.vertical, 2)
                             }
-                            .padding(.vertical, 2)
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -443,6 +514,9 @@ struct DashboardView: View {
             .navigationBarTitleDisplayMode(.large)
             .refreshable {
                 await viewModel.refresh()
+            }
+            .sheet(item: $selectedTransaction) { tx in
+                TransactionDetailSheet(tx: tx)
             }
         }
     }
@@ -1001,5 +1075,116 @@ struct DashboardView: View {
     private func shortAddress(_ addr: String) -> String {
         guard addr.count > 12 else { return addr }
         return "\(addr.prefix(6))...\(addr.suffix(6))"
+    }
+}
+
+private struct TransactionDetailSheet: View {
+    let tx: TonTransaction
+    @Environment(\.dismiss) private var dismiss
+    @State private var copiedField: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(spacing: 8) {
+                        Image(systemName: tx.isIncoming ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
+                            .font(.system(size: 44))
+                            .foregroundStyle(tx.isIncoming ? .green : .primary)
+
+                        Text("\(tx.isIncoming ? "+" : "-")\(String(format: "%.4f", tx.amountTON)) GRAM")
+                            .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(tx.isSuccess ? Color.green : Color.red)
+                                .frame(width: 8, height: 8)
+                            Text(tx.isSuccess ? "Подтверждено в TON Mainnet" : "Ошибка (exit \(tx.exitCode))")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(tx.isSuccess ? .green : .red)
+                        }
+
+                        Text(tx.timestamp.formatted(date: .long, time: .standard))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                }
+
+                Section("Детали перевода") {
+                    detailRow(title: tx.isIncoming ? "Отправитель" : "Получатель", value: tx.rawCounterparty, copyId: "addr", monospaced: true)
+                    detailRow(title: "Сеть", value: "TON Mainnet (Workchain 0)", copyId: nil)
+                    detailRow(title: "Комиссия сети (газ)", value: String(format: "%.6f GRAM", tx.feeTON), copyId: nil)
+                    detailRow(title: "Тип сообщения", value: tx.msgType, copyId: nil)
+                    if let comment = tx.comment, !comment.isEmpty {
+                        detailRow(title: "Комментарий", value: comment, copyId: "comment")
+                    }
+                }
+
+                Section("Криптография и протокол") {
+                    detailRow(title: "Хэш транзакции", value: tx.id, copyId: "hash", monospaced: true)
+                    detailRow(title: "Logical Time (LT)", value: "\(tx.lt)", copyId: "lt", monospaced: true)
+                    detailRow(title: "Подпись и контракт", value: "Ed25519 · Wallet v4R2", copyId: nil)
+                    detailRow(
+                        title: "Шифрование payload",
+                        value: tx.isEncryptedComment
+                            ? "Зашифровано (TON NaCl / 0x2167da4b)"
+                            : (tx.comment != nil ? "Открытый UTF-8 текст (0x00000000)" : "Без шифрования / RAW BOC"),
+                        copyId: nil
+                    )
+                    detailRow(title: "Opcode", value: tx.opcode ?? "0x00000000", copyId: "op", monospaced: true)
+                    if let opName = tx.decodedOpName {
+                        detailRow(title: "Операция TVM", value: opName, copyId: nil)
+                    }
+                    detailRow(title: "Compute Exit Code", value: "\(tx.exitCode)", copyId: nil, monospaced: true)
+                    if let hex = tx.rawPayloadHex, !hex.isEmpty {
+                        detailRow(title: "Raw Payload (Hex)", value: hex, copyId: "payload", monospaced: true)
+                    }
+                }
+
+                Section {
+                    if let url = URL(string: "https://tonviewer.com/transaction/\(tx.id)") {
+                        Link(destination: url) {
+                            Label("Открыть в Tonviewer", systemImage: "arrow.up.right.square")
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Транзакция")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Готово") { dismiss() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func detailRow(title: String, value: String, copyId: String?, monospaced: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if let copyId {
+                    Button {
+                        UIPasteboard.general.string = value
+                        copiedField = copyId
+                    } label: {
+                        Image(systemName: copiedField == copyId ? "checkmark" : "doc.on.doc")
+                            .font(.caption2)
+                            .foregroundStyle(copiedField == copyId ? .green : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Text(value)
+                .font(monospaced ? .caption.monospaced() : .subheadline)
+                .textSelection(.enabled)
+        }
+        .padding(.vertical, 2)
     }
 }

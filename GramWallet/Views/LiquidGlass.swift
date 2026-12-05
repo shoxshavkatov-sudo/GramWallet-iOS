@@ -322,7 +322,9 @@ struct FlippingBlackWalletCard: View {
 
                         Image("gllit_symbol")
                             .resizable()
+                            .renderingMode(.template)
                             .scaledToFit()
+                            .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
                             .offset(x: CGFloat(rotY) * 0.4, y: CGFloat(-rotX) * 0.4)
                     }

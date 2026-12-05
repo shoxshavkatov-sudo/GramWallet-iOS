@@ -83,14 +83,64 @@ public struct WalletOverview: Sendable {
 
 public struct TonTransaction: Identifiable, Sendable {
     public let id: String
+    public let lt: UInt64
     public let timestamp: Date
     public let isIncoming: Bool
     public let amountNanotons: UInt64
+    public let feeNanotons: UInt64
     public let counterparty: String
+    public let rawCounterparty: String
     public let comment: String?
+    public let opcode: String?
+    public let decodedOpName: String?
+    public let isSuccess: Bool
+    public let exitCode: Int
+    public let isEncryptedComment: Bool
+    public let rawPayloadHex: String?
+    public let msgType: String
+
+    public init(
+        id: String,
+        lt: UInt64 = 0,
+        timestamp: Date,
+        isIncoming: Bool,
+        amountNanotons: UInt64,
+        feeNanotons: UInt64 = 0,
+        counterparty: String,
+        rawCounterparty: String? = nil,
+        comment: String? = nil,
+        opcode: String? = nil,
+        decodedOpName: String? = nil,
+        isSuccess: Bool = true,
+        exitCode: Int = 0,
+        isEncryptedComment: Bool = false,
+        rawPayloadHex: String? = nil,
+        msgType: String = "Internal Message"
+    ) {
+        self.id = id
+        self.lt = lt
+        self.timestamp = timestamp
+        self.isIncoming = isIncoming
+        self.amountNanotons = amountNanotons
+        self.feeNanotons = feeNanotons
+        self.counterparty = counterparty
+        self.rawCounterparty = rawCounterparty ?? counterparty
+        self.comment = comment
+        self.opcode = opcode
+        self.decodedOpName = decodedOpName
+        self.isSuccess = isSuccess
+        self.exitCode = exitCode
+        self.isEncryptedComment = isEncryptedComment
+        self.rawPayloadHex = rawPayloadHex
+        self.msgType = msgType
+    }
 
     public var amountTON: Double {
         Double(amountNanotons) / 1_000_000_000.0
+    }
+
+    public var feeTON: Double {
+        Double(feeNanotons) / 1_000_000_000.0
     }
 }
 
@@ -108,7 +158,7 @@ public enum TonAPIError: Error, LocalizedError {
     }
 }
 
-/// Live TON Mainnet client (connected immediately to TonAPI v2 + TonCenter v2).
+/// Live TON Mainnet client (connected immediately to TonAPI v2 + TonCenter v2 with automatic fallbacks).
 public final class TonMainnetClient: Sendable {
     /// Official GRAM PoW Jetton Master on TON Mainnet.
     public static let gramJettonMaster = "EQC47093oX5Xhb0xuk2lCr2RhS8rj-vul61u4W2UH5ORmG_O"
@@ -124,10 +174,34 @@ public final class TonMainnetClient: Sendable {
             self.session = session
         } else {
             let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 10
-            config.timeoutIntervalForResource = 15
+            config.timeoutIntervalForRequest = 12
+            config.timeoutIntervalForResource = 20
+            config.waitsForConnectivity = true
             self.session = URLSession(configuration: config)
         }
+    }
+
+    private func dataWithRetry(for request: URLRequest, retries: Int = 1) async throws -> (Data, HTTPURLResponse) {
+        var lastError: Error = TonAPIError.invalidResponse
+        for attempt in 0...retries {
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse else {
+                    throw TonAPIError.invalidResponse
+                }
+                if http.statusCode == 429 && attempt < retries {
+                    try? await Task.sleep(nanoseconds: 450_000_000)
+                    continue
+                }
+                return (data, http)
+            } catch {
+                lastError = error
+                if attempt < retries {
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                }
+            }
+        }
+        throw lastError
     }
 
     public func fetchOverview(for address: TonAddress) async throws -> WalletOverview {
@@ -178,8 +252,9 @@ public final class TonMainnetClient: Sendable {
             URLQueryItem(name: "tokens", value: "ton,\(Self.gramJettonMaster),\(Self.usdtJettonMaster),\(Self.notJettonMaster)"),
             URLQueryItem(name: "currencies", value: "usd")
         ]
-        let (data, response) = try await session.data(from: components.url!)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+        let req = URLRequest(url: components.url!)
+        let (data, http) = try await dataWithRetry(for: req)
+        guard (200...299).contains(http.statusCode),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rates = json["rates"] as? [String: Any] else {
             return (AssetRate(), AssetRate(), AssetRate(usdPrice: 1.0), AssetRate())
@@ -196,7 +271,7 @@ public final class TonMainnetClient: Sendable {
             return AssetRate()
         }
 
-        let ton = parseRate(keys: ["TON", "ton"])
+        let ton = parseRate(keys: ["TON", "ton", "GRAM"])
         let gramRaw = (try? TonAddress(string: Self.gramJettonMaster).rawString) ?? ""
         let gram = parseRate(keys: [Self.gramJettonMaster, gramRaw])
         let usdtRaw = (try? TonAddress(string: Self.usdtJettonMaster).rawString) ?? ""
@@ -217,17 +292,14 @@ public final class TonMainnetClient: Sendable {
         req1.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req1.httpBody = try JSONSerialization.data(withJSONObject: ["boc": base64])
 
-        if let (data, response) = try? await session.data(for: req1),
-           let http = response as? HTTPURLResponse {
+        if let (data, http) = try? await dataWithRetry(for: req1) {
             if (200...299).contains(http.statusCode) {
                 return
             }
             if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let err = json["error"] as? String {
-                // If TonAPI explicitly rejected the BOC (e.g. insufficient funds / seqno), surface it
-                if http.statusCode == 400 {
-                    throw TonAPIError.rpcError(err)
-                }
+               let err = json["error"] as? String,
+               http.statusCode == 400 {
+                throw TonAPIError.rpcError(err)
             }
         }
 
@@ -238,10 +310,7 @@ public final class TonMainnetClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["boc": base64])
 
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw TonAPIError.invalidResponse
-        }
+        let (data, http) = try await dataWithRetry(for: request)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw TonAPIError.invalidResponse
         }
@@ -254,8 +323,8 @@ public final class TonMainnetClient: Sendable {
 
     private func fetchMasterchainSeqno() async throws -> Int? {
         let url = tonCenterBase.appendingPathComponent("getMasterchainInfo")
-        let (data, response) = try await session.data(from: url)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+        let (data, http) = try await dataWithRetry(for: URLRequest(url: url))
+        guard (200...299).contains(http.statusCode),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let result = json["result"] as? [String: Any],
               let last = result["last"] as? [String: Any],
@@ -267,8 +336,7 @@ public final class TonMainnetClient: Sendable {
 
     private func fetchAccountInfo(address: String) async -> (UInt64, Bool, Bool) {
         let url = tonAPIBase.appendingPathComponent("blockchain/accounts/\(address)")
-        if let (data, response) = try? await session.data(from: url),
-           let http = response as? HTTPURLResponse {
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: url)) {
             if http.statusCode == 404 {
                 return (0, false, true)
             }
@@ -280,16 +348,17 @@ public final class TonMainnetClient: Sendable {
             }
         }
 
-        var components = URLComponents(url: tonCenterBase.appendingPathComponent("getAddressBalance"), resolvingAgainstBaseURL: false)!
+        // Fallback: TonCenter getAddressInformation
+        var components = URLComponents(url: tonCenterBase.appendingPathComponent("getAddressInformation"), resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "address", value: address)]
-        if let (data, response) = try? await session.data(from: components.url!),
-           let http = response as? HTTPURLResponse,
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: components.url!)),
            (200...299).contains(http.statusCode),
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let ok = json["ok"] as? Bool, ok,
-           let balStr = json["result"] as? String,
-           let bal = UInt64(balStr) {
-            return (bal, bal > 0, true)
+           let result = json["result"] as? [String: Any] {
+            let bal = UInt64((result["balance"] as? String) ?? "0") ?? 0
+            let state = (result["state"] as? String) ?? "uninitialized"
+            return (bal, state == "active", true)
         }
 
         return (0, false, false)
@@ -297,8 +366,8 @@ public final class TonMainnetClient: Sendable {
 
     private func fetchJettonBalances(address: String) async throws -> (UInt64, Int, UInt64, Int, UInt64, Int) {
         let url = tonAPIBase.appendingPathComponent("accounts/\(address)/jettons")
-        let (data, response) = try await session.data(from: url)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+        let (data, http) = try await dataWithRetry(for: URLRequest(url: url))
+        guard (200...299).contains(http.statusCode),
               let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let balances = json["balances"] as? [[String: Any]] else {
             return (0, 9, 0, 6, 0, 9)
@@ -330,62 +399,196 @@ public final class TonMainnetClient: Sendable {
         return (gram.0, gram.1, usdt.0, usdt.1, not.0, not.1)
     }
 
-    private func fetchSeqno(address: String) async throws -> UInt32 {
+    public func fetchSeqno(address: String) async throws -> UInt32 {
+        // 1. Primary: TonAPI v2
         let url = tonAPIBase.appendingPathComponent("wallet/\(address)/seqno")
-        let (data, response) = try await session.data(from: url)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            return 0
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: url)),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let seqno = json["seqno"] as? Int {
+            return UInt32(max(0, seqno))
         }
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let seqno = json["seqno"] as? Int else {
-            return 0
+
+        // 2. Fallback: TonCenter v2 runGetMethod seqno
+        let tcURL = tonCenterBase.appendingPathComponent("runGetMethod")
+        var req = URLRequest(url: tcURL)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "address": address,
+            "method": "seqno",
+            "stack": []
+        ])
+        if let (data, http) = try? await dataWithRetry(for: req),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let result = json["result"] as? [String: Any],
+           let stack = result["stack"] as? [[Any]],
+           let first = stack.first, first.count >= 2,
+           let hexStr = first[1] as? String {
+            let cleaned = hexStr.replacingOccurrences(of: "0x", with: "")
+            if let val = UInt32(cleaned, radix: 16) {
+                return val
+            }
         }
-        return UInt32(max(0, seqno))
+        return 0
     }
 
     private func fetchTransactions(address: String) async throws -> [TonTransaction] {
         var components = URLComponents(url: tonAPIBase.appendingPathComponent("blockchain/accounts/\(address)/transactions"), resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "limit", value: "20")]
-        let (data, response) = try await session.data(from: components.url!)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            return []
-        }
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let txs = json["transactions"] as? [[String: Any]] else {
-            return []
+        components.queryItems = [URLQueryItem(name: "limit", value: "25")]
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: components.url!)),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let txs = json["transactions"] as? [[String: Any]] {
+            return parseTonAPITransactions(txs)
         }
 
+        // Fallback: TonCenter v2 getTransactions
+        var tcComp = URLComponents(url: tonCenterBase.appendingPathComponent("getTransactions"), resolvingAgainstBaseURL: false)!
+        tcComp.queryItems = [
+            URLQueryItem(name: "address", value: address),
+            URLQueryItem(name: "limit", value: "25")
+        ]
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: tcComp.url!)),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let txs = json["result"] as? [[String: Any]] {
+            return parseTonCenterTransactions(txs)
+        }
+
+        return []
+    }
+
+    private func parseTonAPITransactions(_ txs: [[String: Any]]) -> [TonTransaction] {
         var result: [TonTransaction] = []
         for tx in txs {
             let hash = (tx["hash"] as? String) ?? UUID().uuidString
+            let lt = (tx["lt"] as? NSNumber)?.uint64Value ?? UInt64((tx["lt"] as? String) ?? "0") ?? 0
             let utime = (tx["utime"] as? TimeInterval) ?? 0
             let date = Date(timeIntervalSince1970: utime)
+            let fee = (tx["total_fees"] as? NSNumber)?.uint64Value ?? 0
+            let success = (tx["success"] as? Bool) ?? true
+            let computePhase = tx["compute_phase"] as? [String: Any]
+            let exitCode = (computePhase?["exit_code"] as? Int) ?? 0
 
             if let inMsg = tx["in_msg"] as? [String: Any],
                let value = (inMsg["value"] as? NSNumber)?.uint64Value, value > 0 {
-                let src = ((inMsg["source"] as? [String: Any])?["address"] as? String) ?? "Внешний"
-                let comment = inMsg["decoded_body"] as? [String: Any]
-                let text = comment?["text"] as? String
+                let rawSrc = ((inMsg["source"] as? [String: Any])?["address"] as? String) ?? "Внешний"
+                let decodedBody = inMsg["decoded_body"] as? [String: Any]
+                let text = decodedBody?["text"] as? String
+                let opcode = inMsg["op_code"] as? String
+                let opName = inMsg["decoded_op_name"] as? String
+                let isEncrypted = (opName?.lowercased().contains("encrypted") == true) || (opcode == "0x2167da4b")
+                let rawBody = inMsg["raw_body"] as? String
+                let msgType = (inMsg["msg_type"] as? String) ?? "Internal Message"
+
                 result.append(TonTransaction(
                     id: hash,
+                    lt: lt,
                     timestamp: date,
                     isIncoming: true,
                     amountNanotons: value,
-                    counterparty: src,
-                    comment: text
+                    feeNanotons: fee,
+                    counterparty: rawSrc,
+                    rawCounterparty: rawSrc,
+                    comment: text,
+                    opcode: opcode,
+                    decodedOpName: opName,
+                    isSuccess: success,
+                    exitCode: exitCode,
+                    isEncryptedComment: isEncrypted,
+                    rawPayloadHex: rawBody,
+                    msgType: msgType
                 ))
             } else if let outMsgs = tx["out_msgs"] as? [[String: Any]], let first = outMsgs.first {
                 let value = (first["value"] as? NSNumber)?.uint64Value ?? 0
-                let dst = ((first["destination"] as? [String: Any])?["address"] as? String) ?? "Получатель"
-                let comment = first["decoded_body"] as? [String: Any]
-                let text = comment?["text"] as? String
+                let rawDst = ((first["destination"] as? [String: Any])?["address"] as? String) ?? "Получатель"
+                let decodedBody = first["decoded_body"] as? [String: Any]
+                let text = decodedBody?["text"] as? String
+                let opcode = first["op_code"] as? String
+                let opName = first["decoded_op_name"] as? String
+                let isEncrypted = (opName?.lowercased().contains("encrypted") == true) || (opcode == "0x2167da4b")
+                let rawBody = first["raw_body"] as? String
+                let msgType = (first["msg_type"] as? String) ?? "Internal Message"
+
                 result.append(TonTransaction(
                     id: hash,
+                    lt: lt,
                     timestamp: date,
                     isIncoming: false,
                     amountNanotons: value,
+                    feeNanotons: fee,
+                    counterparty: rawDst,
+                    rawCounterparty: rawDst,
+                    comment: text,
+                    opcode: opcode,
+                    decodedOpName: opName,
+                    isSuccess: success,
+                    exitCode: exitCode,
+                    isEncryptedComment: isEncrypted,
+                    rawPayloadHex: rawBody,
+                    msgType: msgType
+                ))
+            }
+        }
+        return result
+    }
+
+    private func parseTonCenterTransactions(_ txs: [[String: Any]]) -> [TonTransaction] {
+        var result: [TonTransaction] = []
+        for tx in txs {
+            let txId = tx["transaction_id"] as? [String: Any]
+            let hash = (txId?["hash"] as? String) ?? UUID().uuidString
+            let lt = UInt64((txId?["lt"] as? String) ?? "0") ?? 0
+            let utime = (tx["utime"] as? TimeInterval) ?? 0
+            let date = Date(timeIntervalSince1970: utime)
+            let fee = UInt64((tx["fee"] as? String) ?? "0") ?? 0
+
+            if let inMsg = tx["in_msg"] as? [String: Any],
+               let valStr = inMsg["value"] as? String,
+               let value = UInt64(valStr), value > 0 {
+                let src = (inMsg["source"] as? String) ?? "Внешний"
+                let msg = (inMsg["message"] as? String)
+                result.append(TonTransaction(
+                    id: hash,
+                    lt: lt,
+                    timestamp: date,
+                    isIncoming: true,
+                    amountNanotons: value,
+                    feeNanotons: fee,
+                    counterparty: src,
+                    rawCounterparty: src,
+                    comment: (msg?.isEmpty == false) ? msg : nil,
+                    opcode: nil,
+                    decodedOpName: "TON Transfer",
+                    isSuccess: true,
+                    exitCode: 0,
+                    isEncryptedComment: false,
+                    rawPayloadHex: nil,
+                    msgType: "Internal Message (TonCenter)"
+                ))
+            } else if let outMsgs = tx["out_msgs"] as? [[String: Any]], let first = outMsgs.first {
+                let value = UInt64((first["value"] as? String) ?? "0") ?? 0
+                let dst = (first["destination"] as? String) ?? "Получатель"
+                let msg = (first["message"] as? String)
+                result.append(TonTransaction(
+                    id: hash,
+                    lt: lt,
+                    timestamp: date,
+                    isIncoming: false,
+                    amountNanotons: value,
+                    feeNanotons: fee,
                     counterparty: dst,
-                    comment: text
+                    rawCounterparty: dst,
+                    comment: (msg?.isEmpty == false) ? msg : nil,
+                    opcode: nil,
+                    decodedOpName: "TON Transfer",
+                    isSuccess: true,
+                    exitCode: 0,
+                    isEncryptedComment: false,
+                    rawPayloadHex: nil,
+                    msgType: "Internal Message (TonCenter)"
                 ))
             }
         }
