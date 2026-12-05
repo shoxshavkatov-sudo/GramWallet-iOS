@@ -532,7 +532,6 @@ struct DashboardView: View {
                             ?? (viewModel.overview?.isConnected == true ? "Онлайн" : "...")
                     )
                     iosSettingsRow(icon: "cpu", color: .indigo, title: "Смарт-контракт", detail: "Wallet v4R2")
-                }
 
                     Button {
                         tonConnectLinkInput = ""
