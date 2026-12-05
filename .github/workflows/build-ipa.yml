@@ -1,4 +1,4 @@
-name: Build GramWallet IPA
+name: Build TonNova IPA
 
 on:
   workflow_dispatch:
@@ -29,8 +29,8 @@ jobs:
           rm -rf build
           mkdir -p build/Payload
           xcodebuild \
-            -project GramWallet.xcodeproj \
-            -scheme GramWallet \
+            -project TonNova.xcodeproj \
+            -scheme TonNova \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build/DerivedData \
@@ -38,12 +38,12 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             build
-          cp -R build/DerivedData/Build/Products/Release-iphoneos/GramWallet.app build/Payload/
-          (cd build && zip -qry GramWallet.ipa Payload)
-          ls -lh build/GramWallet.ipa
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/TonNova.app build/Payload/
+          (cd build && zip -qry TonNova.ipa Payload)
+          ls -lh build/TonNova.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GramWallet-ipa
-          path: build/GramWallet.ipa
+          name: TonNova-ipa
+          path: build/TonNova.ipa

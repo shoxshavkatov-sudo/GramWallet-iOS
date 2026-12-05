@@ -5,37 +5,42 @@ struct OnboardingView: View {
     @State private var showImportSheet = false
     @State private var seedInput = ""
 
+    private let tgBg = Color(red: 0.055, green: 0.086, blue: 0.129)      // #0E1621
+    private let tgCard = Color(red: 0.090, green: 0.129, blue: 0.169)    // #17212B
+    private let tgBlue = Color(red: 0.165, green: 0.671, blue: 0.933)    // #2AABEE
+
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color(red: 0.05, green: 0.09, blue: 0.16), Color(red: 0.02, green: 0.03, blue: 0.06)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            tgBg.ignoresSafeArea()
 
             VStack(spacing: 28) {
                 Spacer()
 
                 ZStack {
                     Circle()
-                        .fill(Color.cyan.opacity(0.18))
-                        .frame(width: 112, height: 112)
-                    Image(systemName: "paperplane.circle.fill")
+                        .fill(
+                            LinearGradient(
+                                colors: [tgBlue.opacity(0.30), tgBlue.opacity(0.08)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 118, height: 118)
+                    Image(systemName: "diamond.fill")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 76, height: 76)
-                        .foregroundStyle(.cyan)
+                        .frame(width: 56, height: 56)
+                        .foregroundStyle(tgBlue)
                 }
 
                 VStack(spacing: 10) {
-                    Text("Gram Wallet")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                    Text("TonNova")
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text("Кошелёк в сети TON Mainnet\nWallet v4R2 · TON & GRAM")
+                    Text("Кошелёк в сети TON Mainnet\nWallet v4R2 · TON и GRAM")
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.white.opacity(0.62))
                 }
 
                 if let error = viewModel.errorMessage {
@@ -48,13 +53,13 @@ struct OnboardingView: View {
 
                 Spacer()
 
-                VStack(spacing: 14) {
+                VStack(spacing: 12) {
                     Button {
                         Task { await viewModel.createNewWallet() }
                     } label: {
-                        HStack {
+                        HStack(spacing: 8) {
                             if viewModel.isLoading {
-                                ProgressView().tint(.black)
+                                ProgressView().tint(.white)
                             } else {
                                 Image(systemName: "plus.circle.fill")
                                 Text("Создать новый кошелёк")
@@ -63,9 +68,9 @@ struct OnboardingView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 54)
-                        .background(Color.cyan)
-                        .foregroundStyle(.black)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .background(tgBlue)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
                     .disabled(viewModel.isLoading)
 
@@ -76,13 +81,13 @@ struct OnboardingView: View {
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                             .frame(height: 54)
-                            .background(Color.white.opacity(0.08))
-                            .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                            .background(tgCard)
+                            .foregroundStyle(tgBlue)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
                     .disabled(viewModel.isLoading)
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 32)
             }
         }
@@ -99,7 +104,7 @@ struct OnboardingView: View {
                         .textInputAutocapitalization(.never)
                         .padding(10)
                         .frame(height: 160)
-                        .background(Color.white.opacity(0.07))
+                        .background(tgCard)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
 
                     if let error = viewModel.errorMessage {
@@ -120,14 +125,15 @@ struct OnboardingView: View {
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
-                            .background(Color.cyan)
-                            .foregroundStyle(.black)
+                            .background(tgBlue)
+                            .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
 
                     Spacer()
                 }
                 .padding()
+                .background(tgBg.ignoresSafeArea())
                 .navigationTitle("Импорт кошелька")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

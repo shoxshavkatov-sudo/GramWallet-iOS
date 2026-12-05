@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "B94715294C7E807D875A8237"
-               BuildableName = "GramWallet.app"
-               BlueprintName = "GramWallet"
-               ReferencedContainer = "container:GramWallet.xcodeproj">
+               BlueprintIdentifier = "616C2A5394179FDF13D9FEE1"
+               BuildableName = "TonNova.app"
+               BlueprintName = "TonNova"
+               ReferencedContainer = "container:TonNova.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,10 +32,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "B94715294C7E807D875A8237"
-            BuildableName = "GramWallet.app"
-            BlueprintName = "GramWallet"
-            ReferencedContainer = "container:GramWallet.xcodeproj">
+            BlueprintIdentifier = "616C2A5394179FDF13D9FEE1"
+            BuildableName = "TonNova.app"
+            BlueprintName = "TonNova"
+            ReferencedContainer = "container:TonNova.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -55,10 +55,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "B94715294C7E807D875A8237"
-            BuildableName = "GramWallet.app"
-            BlueprintName = "GramWallet"
-            ReferencedContainer = "container:GramWallet.xcodeproj">
+            BlueprintIdentifier = "616C2A5394179FDF13D9FEE1"
+            BuildableName = "TonNova.app"
+            BlueprintName = "TonNova"
+            ReferencedContainer = "container:TonNova.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <CommandLineArguments>
@@ -74,10 +74,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "B94715294C7E807D875A8237"
-            BuildableName = "GramWallet.app"
-            BlueprintName = "GramWallet"
-            ReferencedContainer = "container:GramWallet.xcodeproj">
+            BlueprintIdentifier = "616C2A5394179FDF13D9FEE1"
+            BuildableName = "TonNova.app"
+            BlueprintName = "TonNova"
+            ReferencedContainer = "container:TonNova.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
