@@ -163,12 +163,12 @@ struct SendView: View {
                     ZStack {
                         screenBg.opacity(0.95).ignoresSafeArea()
                         VStack(spacing: 18) {
-                            Image("gllit_logo")
+                            Image("gllit_symbol")
                                 .resizable()
+                                .renderingMode(.template)
                                 .scaledToFit()
-                                .frame(width: 76, height: 76)
-                                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+                                .frame(width: 64, height: 64)
+                                .foregroundStyle(.primary)
 
                             Text("Отправлено!")
                                 .font(.title2.bold())

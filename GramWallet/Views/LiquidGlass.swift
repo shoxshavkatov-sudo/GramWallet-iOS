@@ -1,57 +1,6 @@
 import SwiftUI
 import UIKit
 import SceneKit
-import CoreImage.CIFilterBuiltins
-
-/// Crisp vector GLLIT 2-sparkle logo (zero square box, optional gentle twinkle animation).
-struct GLLITSparkleLogo: View {
-    var size: CGFloat = 28
-    var color: Color = .primary
-    var animated: Bool = true
-
-    @State private var pulse = false
-
-    var body: some View {
-        ZStack {
-            FourPointStar()
-                .fill(color)
-                .frame(width: size * 0.72, height: size * 0.72)
-                .offset(x: size * 0.12, y: -size * 0.08)
-                .scaleEffect(animated && pulse ? 1.08 : 1.0)
-
-            FourPointStar()
-                .fill(color.opacity(0.88))
-                .frame(width: size * 0.38, height: size * 0.38)
-                .offset(x: -size * 0.24, y: size * 0.20)
-                .scaleEffect(animated && pulse ? 0.90 : 1.0)
-        }
-        .frame(width: size, height: size)
-        .onAppear {
-            guard animated else { return }
-            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
-        }
-    }
-}
-
-struct FourPointStar: Shape {
-    func path(in rect: CGRect) -> Path {
-        let cx = rect.midX
-        let cy = rect.midY
-        let r = min(rect.width, rect.height) / 2
-        let inner = r * 0.26
-
-        var p = Path()
-        p.move(to: CGPoint(x: cx, y: cy - r))
-        p.addQuadCurve(to: CGPoint(x: cx + r, y: cy), control: CGPoint(x: cx + inner, y: cy - inner))
-        p.addQuadCurve(to: CGPoint(x: cx, y: cy + r), control: CGPoint(x: cx + inner, y: cy + inner))
-        p.addQuadCurve(to: CGPoint(x: cx - r, y: cy), control: CGPoint(x: cx - inner, y: cy + inner))
-        p.addQuadCurve(to: CGPoint(x: cx, y: cy - r), control: CGPoint(x: cx - inner, y: cy - inner))
-        p.closeSubpath()
-        return p
-    }
-}
 
 /// Real Apple UIKit UIVisualEffectView blur adapting automatically to Light / Dark theme.
 struct AppleSystemBlur: UIViewRepresentable {
@@ -70,7 +19,7 @@ struct AppleSystemBlur: UIViewRepresentable {
     }
 }
 
-/// Matches the native iOS 26 "Готово" clear glass button in the user's screenshot.
+/// Stretchy Liquid Glass pill button matching the floating tab bar glass.
 struct LiquidGlassPillButtonStyle: ButtonStyle {
     var prominent: Bool = false
     @Environment(\.colorScheme) private var colorScheme
@@ -79,7 +28,10 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let isDark = colorScheme == .dark
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .scaleEffect(
+                x: configuration.isPressed ? 1.04 : 1.0,
+                y: configuration.isPressed ? 0.94 : 1.0
+            )
             .background {
                 if prominent {
                     Capsule()
@@ -87,20 +39,27 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
                         .shadow(color: .black.opacity(0.18), radius: 12, y: 5)
                 } else {
                     Capsule()
-                        .fill(isDark ? Color.white.opacity(configuration.isPressed ? 0.18 : 0.08) : Color.white.opacity(configuration.isPressed ? 0.95 : 0.72))
+                        .fill(isDark ? Color.white.opacity(configuration.isPressed ? 0.18 : 0.08) : Color.white.opacity(configuration.isPressed ? 0.92 : 0.65))
                         .background(AppleSystemBlur())
                         .clipShape(Capsule())
                         .overlay(
                             Capsule()
                                 .strokeBorder(
-                                    isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.06),
-                                    lineWidth: 0.6
+                                    LinearGradient(
+                                        colors: [
+                                            .white.opacity(isDark ? 0.36 : 0.92),
+                                            .black.opacity(isDark ? 0.15 : 0.08)
+                                        ],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    ),
+                                    lineWidth: 0.85
                                 )
                         )
-                        .shadow(color: .black.opacity(isDark ? 0.35 : 0.08), radius: 10, y: 3)
+                        .shadow(color: .black.opacity(isDark ? 0.38 : 0.08), radius: 10, y: 4)
                 }
             }
-            .animation(.spring(response: 0.24, dampingFraction: 0.68), value: configuration.isPressed)
+            .animation(.spring(response: 0.28, dampingFraction: 0.52), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, pressed in
                 if pressed && hapticsEnabled {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -109,7 +68,7 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
     }
 }
 
-/// Circular glass button matching the exact look of the "Готово" glass pill in the screenshot.
+/// Stretchy Liquid Glass circular button (matches the tab bar glass + jelly stretch on tap).
 struct LiquidGlassCircleButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
@@ -117,22 +76,32 @@ struct LiquidGlassCircleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let isDark = colorScheme == .dark
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.92 : 1.0)
+            .scaleEffect(
+                x: configuration.isPressed ? 1.12 : 1.0,
+                y: configuration.isPressed ? 0.90 : 1.0
+            )
             .background {
                 Circle()
-                    .fill(isDark ? Color.white.opacity(configuration.isPressed ? 0.18 : 0.08) : Color.white.opacity(configuration.isPressed ? 0.95 : 0.78))
+                    .fill(isDark ? Color.white.opacity(configuration.isPressed ? 0.22 : 0.09) : Color.white.opacity(configuration.isPressed ? 0.94 : 0.68))
                     .background(AppleSystemBlur())
                     .clipShape(Circle())
                     .overlay(
                         Circle()
                             .strokeBorder(
-                                isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.06),
-                                lineWidth: 0.6
+                                LinearGradient(
+                                    colors: [
+                                        .white.opacity(isDark ? 0.45 : 0.95),
+                                        .black.opacity(isDark ? 0.18 : 0.08)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 0.95
                             )
                     )
-                    .shadow(color: .black.opacity(isDark ? 0.45 : 0.08), radius: 10, y: 4)
+                    .shadow(color: .black.opacity(isDark ? 0.45 : 0.09), radius: 12, y: 5)
             }
-            .animation(.spring(response: 0.24, dampingFraction: 0.65), value: configuration.isPressed)
+            .animation(.spring(response: 0.28, dampingFraction: 0.48), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, pressed in
                 if pressed && hapticsEnabled {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -141,33 +110,8 @@ struct LiquidGlassCircleButtonStyle: ButtonStyle {
     }
 }
 
-/// Smooth 3D card flip modifier with clean front/back swap at 90°.
-struct CardFlipEffect: ViewModifier, Animatable {
-    var angle: Double
-    let showBack: Bool
-
-    nonisolated var animatableData: Double {
-        get { angle }
-        set { angle = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        let normalized = angle.truncatingRemainder(dividingBy: 360)
-        let isBackVisible = normalized >= 90 && normalized < 270
-        let shouldShow = showBack ? isBackVisible : !isBackVisible
-        return content
-            .opacity(shouldShow ? 1 : 0)
-            .rotation3DEffect(
-                .degrees(showBack ? angle - 180 : angle),
-                axis: (x: 0, y: 1, z: 0),
-                perspective: 0.55
-            )
-    }
-}
-
-/// 2D Animated Black Card (no 3D flip/tilt):
-/// - Continuous smooth diagonal metallic shimmer sweep
-/// - Tap card to smoothly crossfade in 2D between Balance and QR Code
+/// Interactive 3D Front-Only Black Card (no back side) with transparent SVG GLLIT logo,
+/// 3D parallax, dynamic specular sheen, and one-tap address copy.
 struct FlippingBlackWalletCard: View {
     let walletName: String
     let heroBalance: String
@@ -178,211 +122,189 @@ struct FlippingBlackWalletCard: View {
     @Binding var hideBalance: Bool
     let onCycleCurrency: () -> Void
 
-    @State private var showQR = false
+    @State private var dragTilt: CGSize = .zero
+    @State private var isDragging = false
     @State private var copied = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
-    private let qrContext = CIContext()
-    private let qrFilter = CIFilter.qrCodeGenerator()
-
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
-            let sweep = (sin(t * 0.9) + 1.0) / 2.0 // 0...1 smooth wave
+            let autoX = sin(t * 0.95) * 3.5
+            let autoY = cos(t * 0.75) * 5.0
+            let dragX = Double(-dragTilt.height / 12).clamped(to: -14...14)
+            let dragY = Double(dragTilt.width / 12).clamped(to: -14...14)
+            let rotX = isDragging ? dragX : autoX
+            let rotY = isDragging ? dragY : autoY
+
+            let sheenX = isDragging
+                ? (0.5 + (dragTilt.width / 300).clamped(to: -0.35...0.35))
+                : (0.5 + sin(t * 0.75) * 0.30)
+            let sheenY = isDragging
+                ? (0.25 + (dragTilt.height / 300).clamped(to: -0.25...0.25))
+                : (0.28 + cos(t * 0.95) * 0.20)
 
             ZStack {
-                // Animated 2D metallic black background
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                // Deep 3D Card Body
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [Color(white: 0.11), Color(white: 0.03), Color.black],
+                            colors: [Color(white: 0.14), Color(white: 0.04), Color.black],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
                     )
+                    // Dynamic 3D light reflection
                     .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
                             .fill(
-                                LinearGradient(
-                                    stops: [
-                                        .init(color: .clear, location: max(0, sweep - 0.25)),
-                                        .init(color: .white.opacity(0.09), location: sweep),
-                                        .init(color: .clear, location: min(1, sweep + 0.25))
+                                RadialGradient(
+                                    colors: [
+                                        Color.white.opacity(0.20),
+                                        Color.white.opacity(0.04),
+                                        Color.clear
                                     ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
+                                    center: UnitPoint(x: sheenX, y: sheenY),
+                                    startRadius: 10,
+                                    endRadius: 240
                                 )
                             )
                     )
+                    // Specular 3D edge bevel
                     .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.32), Color.white.opacity(0.06)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.0
+                            )
                     )
 
-                if showQR {
-                    backCard
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                } else {
-                    frontCard
-                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                // Front Content
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text(walletName.uppercased())
+                            .font(.caption.weight(.semibold))
+                            .tracking(1.1)
+                            .foregroundStyle(Color.white.opacity(0.62))
+
+                        Spacer()
+
+                        Button {
+                            onCycleCurrency()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(currencyLabel)
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.system(size: 9, weight: .bold))
+                            }
+                            .font(.caption2.weight(.semibold).monospaced())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.14))
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Spacer()
+
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(heroBalance)
+                            .font(.system(size: 38, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .contentTransition(.numericText())
+                            .blur(radius: hideBalance ? 14 : 0)
+                            .animation(.spring(response: 0.35, dampingFraction: 0.78), value: heroBalance)
+                            .animation(.spring(response: 0.3, dampingFraction: 0.75), value: hideBalance)
+
+                        Button {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                hideBalance.toggle()
+                            }
+                        } label: {
+                            Image(systemName: hideBalance ? "eye.slash.fill" : "eye.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(Color.white.opacity(0.55))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Text(subBalance)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.white.opacity(0.52))
+                        .blur(radius: hideBalance ? 8 : 0)
+                        .padding(.top, 4)
+
+                    Spacer()
+
+                    HStack {
+                        Button {
+                            UIPasteboard.general.string = address
+                            copied = true
+                            if hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                copied = false
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                                    .font(.caption2)
+                                Text(copied ? "Скопировано!" : shortAddress)
+                                    .font(.caption.monospaced())
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 5)
+                            .foregroundStyle(copied ? .green : Color.white.opacity(0.88))
+                            .background(Color.white.opacity(0.11))
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Spacer()
+
+                        // Transparent SVG GLLIT logo with subtle 3D parallax offset
+                        Image("gllit_symbol")
+                            .resizable()
+                            .renderingMode(.template)
+                            .scaledToFit()
+                            .frame(width: 34, height: 34)
+                            .foregroundStyle(.white)
+                            .offset(x: CGFloat(rotY) * 0.45, y: CGFloat(-rotX) * 0.45)
+                    }
                 }
+                .padding(20)
             }
-            .frame(height: 204)
-            .shadow(color: .black.opacity(0.26), radius: 18, y: 10)
-            .onTapGesture {
-                if hapticsEnabled {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                }
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
-                    showQR.toggle()
-                }
-            }
+            .frame(height: 206)
+            .shadow(color: .black.opacity(0.36), radius: 22, x: CGFloat(-rotY) * 0.8, y: 12 + CGFloat(rotX) * 0.5)
+            .rotation3DEffect(.degrees(rotX), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
+            .rotation3DEffect(.degrees(rotY), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        isDragging = true
+                        withAnimation(.interactiveSpring(response: 0.2, dampingFraction: 0.72)) {
+                            dragTilt = value.translation
+                        }
+                    }
+                    .onEnded { _ in
+                        isDragging = false
+                        withAnimation(.spring(response: 0.55, dampingFraction: 0.62)) {
+                            dragTilt = .zero
+                        }
+                    }
+            )
         }
-    }
-
-    private var frontCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(walletName.uppercased())
-                    .font(.caption.weight(.semibold))
-                    .tracking(1.1)
-                    .foregroundStyle(Color.white.opacity(0.6))
-
-                Spacer()
-
-                Button {
-                    onCycleCurrency()
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(currencyLabel)
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 9, weight: .bold))
-                    }
-                    .font(.caption2.weight(.semibold).monospaced())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Color.white.opacity(0.12))
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-
-            Spacer()
-
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(heroBalance)
-                    .font(.system(size: 38, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText())
-                    .blur(radius: hideBalance ? 14 : 0)
-                    .animation(.spring(response: 0.35, dampingFraction: 0.78), value: heroBalance)
-                    .animation(.spring(response: 0.3, dampingFraction: 0.75), value: hideBalance)
-
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                        hideBalance.toggle()
-                    }
-                } label: {
-                    Image(systemName: hideBalance ? "eye.slash.fill" : "eye.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.white.opacity(0.55))
-                }
-                .buttonStyle(.plain)
-            }
-
-            Text(subBalance)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(Color.white.opacity(0.5))
-                .blur(radius: hideBalance ? 8 : 0)
-                .padding(.top, 4)
-
-            Spacer()
-
-            HStack {
-                Text("Нажмите на карту для QR")
-                    .font(.caption2)
-                    .foregroundStyle(Color.white.opacity(0.35))
-
-                Spacer()
-
-                // Seamless glowing GLLIT logo (black background blended out)
-                Image("gllit_logo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 44, height: 44)
-                    .blendMode(.screen)
-            }
-        }
-        .padding(18)
-    }
-
-    private var backCard: some View {
-        VStack(spacing: 10) {
-            Spacer()
-
-            ZStack {
-                if let qr = generateQRCode(from: address) {
-                    Image(uiImage: qr)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 108, height: 108)
-                        .padding(8)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-
-                QRCornerBrackets()
-                    .stroke(Color.white.opacity(0.75), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .frame(width: 136, height: 136)
-            }
-
-            Spacer()
-
-            HStack {
-                Image("gllit_logo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 28, height: 28)
-                    .blendMode(.screen)
-
-                Spacer()
-
-                Button {
-                    UIPasteboard.general.string = address
-                    copied = true
-                    if hapticsEnabled {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                        copied = false
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                            .font(.caption2)
-                        Text(copied ? "Скопировано!" : shortAddress)
-                            .font(.caption.monospaced())
-                    }
-                    .foregroundStyle(copied ? .green : Color.white.opacity(0.85))
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(18)
-    }
-
-    private func generateQRCode(from string: String) -> UIImage? {
-        qrFilter.message = Data(string.utf8)
-        guard let outputImage = qrFilter.outputImage else { return nil }
-        let scaled = outputImage.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
-        guard let cgimg = qrContext.createCGImage(scaled, from: scaled.extent) else { return nil }
-        return UIImage(cgImage: cgimg)
     }
 }
 
-/// Four corner brackets around the QR code.
+/// Four corner brackets around the QR code in ReceiveView.
 struct QRCornerBrackets: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -413,7 +335,7 @@ struct QRCornerBrackets: Shape {
     }
 }
 
-/// Real 3D SceneKit rotating dark faceted diamond (matching 00:05–00:06 in reference video).
+/// Real 3D SceneKit rotating dark faceted diamond.
 struct Real3DDiamondView: UIViewRepresentable {
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView()
@@ -424,7 +346,6 @@ struct Real3DDiamondView: UIViewRepresentable {
         let scene = SCNScene()
         view.scene = scene
 
-        // Build a brilliant-cut 3D diamond mesh
         let crownRadius: Float = 1.05
         let tableRadius: Float = 0.62
         let crownHeight: Float = 0.34
@@ -457,12 +378,9 @@ struct Real3DDiamondView: UIViewRepresentable {
             let g0 = girdleStart + Int32(i)
             let g1 = girdleStart + Int32(next)
 
-            // Table
             indices.append(contentsOf: [tableCenterIdx, t1, t0])
-            // Crown facets
             indices.append(contentsOf: [t0, t1, g0])
             indices.append(contentsOf: [t1, g1, g0])
-            // Pavilion facets
             indices.append(contentsOf: [g0, g1, tipIdx])
         }
 
@@ -484,7 +402,6 @@ struct Real3DDiamondView: UIViewRepresentable {
         diamondNode.runAction(SCNAction.repeatForever(SCNAction.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 4.0)))
         scene.rootNode.addChildNode(diamondNode)
 
-        // Studio lights for prismatic reflections
         let keyLight = SCNNode()
         keyLight.light = SCNLight()
         keyLight.light?.type = .omni
@@ -536,7 +453,6 @@ struct WalletRevealOverlay: View {
                 Spacer()
 
                 ZStack {
-                    // Black Card underneath
                     VStack(alignment: .leading, spacing: 18) {
                         HStack {
                             Text(walletName.uppercased())
@@ -556,7 +472,12 @@ struct WalletRevealOverlay: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer()
-                            GLLITSparkleLogo(size: 30, color: .white, animated: true)
+                            Image("gllit_symbol")
+                                .resizable()
+                                .renderingMode(.template)
+                                .scaledToFit()
+                                .frame(width: 30, height: 30)
+                                .foregroundStyle(.white)
                         }
                     }
                     .padding(22)
@@ -572,7 +493,6 @@ struct WalletRevealOverlay: View {
                     .scaleEffect(showCard ? 1.0 : 0.82)
                     .opacity(showCard ? 1.0 : 0.35)
 
-                    // Real 3D rotating SceneKit diamond above the card
                     Real3DDiamondView()
                         .frame(width: 240, height: 220)
                         .scaleEffect(showCard ? 0.2 : 1.05)

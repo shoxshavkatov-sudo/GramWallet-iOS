@@ -121,11 +121,12 @@ struct DashboardView: View {
                             }
                         } label: {
                             ZStack {
-                                Image("gllit_logo")
+                                Image("gllit_symbol")
                                     .resizable()
+                                    .renderingMode(.template)
                                     .scaledToFit()
-                                    .frame(width: 34, height: 34)
-                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                    .frame(width: 30, height: 30)
+                                    .foregroundStyle(.primary)
                                 SparkleBurstView(trigger: sparkleTrigger)
                             }
                         }
@@ -345,11 +346,17 @@ struct DashboardView: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Image("gllit_logo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 54, height: 54)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
+                                .frame(width: 52, height: 52)
+                            Image("gllit_symbol")
+                                .resizable()
+                                .renderingMode(.template)
+                                .scaledToFit()
+                                .frame(width: 30, height: 30)
+                                .foregroundStyle(.primary)
+                        }
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(viewModel.activeWalletName)
@@ -359,16 +366,22 @@ struct DashboardView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Image(systemName: "doc.on.doc")
-                            .foregroundStyle(.secondary)
+                        Image(systemName: copiedAddress ? "checkmark.circle.fill" : "doc.on.doc")
+                            .foregroundStyle(copiedAddress ? .green : .secondary)
                     }
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         UIPasteboard.general.string = viewModel.friendlyAddress
-                        copiedAddress = true
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            copiedAddress = true
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            copiedAddress = false
+                        }
                     }
                 }
+                .listRowBackground(rowBg)
 
                 Section("Мои кошельки") {
                     ForEach(viewModel.wallets) { item in

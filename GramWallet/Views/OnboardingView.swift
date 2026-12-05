@@ -12,12 +12,12 @@ struct OnboardingView: View {
         VStack(spacing: 28) {
             Spacer()
 
-            Image("gllit_logo")
+            Image("gllit_symbol")
                 .resizable()
+                .renderingMode(.template)
                 .scaledToFit()
-                .frame(width: 104, height: 104)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
+                .frame(width: 88, height: 88)
+                .foregroundStyle(.primary)
 
             VStack(spacing: 8) {
                 Text("GLLIT WALLET")
