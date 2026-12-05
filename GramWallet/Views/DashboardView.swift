@@ -15,27 +15,24 @@ struct DashboardView: View {
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        // Real native Apple iOS TabView (native UITabBar blur & animations)
-        TabView(selection: $selectedTab) {
-            walletTab
-                .tabItem {
-                    Label("Кошелёк", systemImage: "wallet.pass.fill")
+        ZStack(alignment: .bottom) {
+            Group {
+                switch selectedTab {
+                case 0:
+                    walletTab
+                case 1:
+                    historyTab
+                default:
+                    settingsTab
                 }
-                .tag(0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .bottom) {
+                Color.clear.frame(height: 74)
+            }
 
-            historyTab
-                .tabItem {
-                    Label("История", systemImage: "clock.arrow.circlepath")
-                }
-                .tag(1)
-
-            settingsTab
-                .tabItem {
-                    Label("Настройки", systemImage: "gearshape.fill")
-                }
-                .tag(2)
+            AppleFloatingTabBar(selectedTab: $selectedTab)
         }
-        .tint(.white)
         .sheet(isPresented: $showSend) {
             SendView()
         }
