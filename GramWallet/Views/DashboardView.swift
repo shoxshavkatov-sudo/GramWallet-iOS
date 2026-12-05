@@ -121,7 +121,11 @@ struct DashboardView: View {
                             }
                         } label: {
                             ZStack {
-                                GLLITSparkleLogo(size: 32, color: .primary, animated: true)
+                                Image("gllit_logo")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 34, height: 34)
+                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                                 SparkleBurstView(trigger: sparkleTrigger)
                             }
                         }
@@ -269,6 +273,7 @@ struct DashboardView: View {
                 .listRowBackground(rowBg)
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(10)
             .scrollContentBackground(.hidden)
             .background(screenBg.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -323,6 +328,7 @@ struct DashboardView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(10)
             .scrollContentBackground(.hidden)
             .background(screenBg.ignoresSafeArea())
             .navigationTitle("История")
@@ -466,6 +472,7 @@ struct DashboardView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(10)
             .scrollContentBackground(.hidden)
             .background(screenBg.ignoresSafeArea())
             .navigationTitle("Настройки")

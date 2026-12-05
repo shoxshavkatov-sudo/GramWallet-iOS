@@ -3,77 +3,192 @@ import SwiftUI
 struct SendView: View {
     @EnvironmentObject var viewModel: WalletViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var destination = ""
     @State private var amount = ""
     @State private var comment = ""
+    @State private var sentAmountDisplay = ""
+    @State private var showSentOverlay = false
+
+    private var screenBg: Color {
+        colorScheme == .dark ? .black : Color(.systemGroupedBackground)
+    }
+
+    private var cardBg: Color {
+        colorScheme == .dark ? Color(white: 0.08) : .white
+    }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Получатель") {
-                    HStack {
-                        TextField("EQ... или UQ... адрес", text: $destination)
-                            .font(.system(.subheadline, design: .monospaced))
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
+            ZStack {
+                screenBg.ignoresSafeArea()
 
-                        Button("Вставить") {
-                            if let pasted = UIPasteboard.general.string {
-                                destination = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                ScrollView {
+                    VStack(spacing: 16) {
+                        // Amount Card
+                        VStack(spacing: 10) {
+                            HStack {
+                                Text("СУММА")
+                                    .font(.caption.weight(.semibold))
+                                    .tracking(0.8)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button("MAX") {
+                                    let available = max(0, (viewModel.overview?.tonBalance ?? 0) - 0.01)
+                                    amount = String(format: "%.4f", available)
+                                }
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Color.primary.opacity(0.08))
+                                .clipShape(Capsule())
+                            }
+
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                TextField("0.00", text: $amount)
+                                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                                    .keyboardType(.decimalPad)
+                                    .multilineTextAlignment(.leading)
+                                Text("TON")
+                                    .font(.title3.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            HStack {
+                                Text(String(format: "Доступно: %.4f TON (комиссия ~0.005 TON)", viewModel.overview?.tonBalance ?? 0))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
                             }
                         }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.small)
-                    }
-                }
+                        .padding(18)
+                        .background(cardBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
-                Section {
-                    TextField("0.0", text: $amount)
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .keyboardType(.decimalPad)
-                } header: {
-                    Text("Сумма (TON)")
-                } footer: {
-                    Text(String(format: "Доступно: %.4f TON", viewModel.overview?.tonBalance ?? 0))
-                }
+                        // Recipient Card
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("ПОЛУЧАТЕЛЬ")
+                                .font(.caption.weight(.semibold))
+                                .tracking(0.8)
+                                .foregroundStyle(.secondary)
 
-                Section("Комментарий (необязательно)") {
-                    TextField("Сообщение к переводу", text: $comment)
-                }
+                            HStack(spacing: 10) {
+                                TextField("EQ... или UQ... адрес", text: $destination)
+                                    .font(.system(.subheadline, design: .monospaced))
+                                    .autocorrectionDisabled()
+                                    .textInputAutocapitalization(.never)
 
-                if let error = viewModel.errorMessage {
-                    Section {
-                        Text(error)
-                            .foregroundStyle(.red)
-                            .font(.footnote)
-                    }
-                }
-
-                Section {
-                    Button {
-                        Task {
-                            let ok = await viewModel.sendTON(
-                                to: destination,
-                                amountText: amount,
-                                comment: comment
-                            )
-                            if ok { dismiss() }
-                        }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if viewModel.isSending {
-                                ProgressView()
-                            } else {
-                                Text("Отправить в TON Mainnet")
-                                    .font(.headline)
+                                Button("Вставить") {
+                                    if let pasted = UIPasteboard.general.string {
+                                        destination = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    }
+                                }
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
                             }
-                            Spacer()
                         }
+                        .padding(18)
+                        .background(cardBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                        // Comment Card
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("КОММЕНТАРИЙ")
+                                .font(.caption.weight(.semibold))
+                                .tracking(0.8)
+                                .foregroundStyle(.secondary)
+
+                            TextField("Необязательно", text: $comment)
+                                .font(.subheadline)
+                        }
+                        .padding(18)
+                        .background(cardBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                        if let error = viewModel.errorMessage {
+                            Text(error)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                                .padding(14)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.red.opacity(0.1))
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+
+                        Button {
+                            Task {
+                                let cleanAmt = amount.replacingOccurrences(of: ",", with: ".")
+                                let ok = await viewModel.sendTON(
+                                    to: destination,
+                                    amountText: cleanAmt,
+                                    comment: comment
+                                )
+                                if ok {
+                                    sentAmountDisplay = "\(cleanAmt) TON"
+                                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.78)) {
+                                        showSentOverlay = true
+                                    }
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                                        dismiss()
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                if viewModel.isSending {
+                                    ProgressView().tint(colorScheme == .dark ? .black : .white)
+                                } else {
+                                    Image(systemName: "arrow.up.circle.fill")
+                                    Text("Отправить")
+                                        .font(.headline)
+                                }
+                            }
+                            .foregroundStyle(colorScheme == .dark ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                        }
+                        .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                        .disabled(viewModel.isSending || destination.isEmpty || amount.isEmpty)
+                        .padding(.top, 6)
                     }
-                    .disabled(viewModel.isSending || destination.isEmpty || amount.isEmpty)
+                    .padding()
+                }
+
+                // Sent Confirmation Overlay with GLLIT logo
+                if showSentOverlay {
+                    ZStack {
+                        screenBg.opacity(0.95).ignoresSafeArea()
+                        VStack(spacing: 18) {
+                            Image("gllit_logo")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 76, height: 76)
+                                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+
+                            Text("Отправлено!")
+                                .font(.title2.bold())
+                                .foregroundStyle(.primary)
+
+                            Text("-\(sentAmountDisplay)")
+                                .font(.title3.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(.green)
+
+                            Text("Транзакция отправлена в TON Mainnet")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(32)
+                        .background(cardBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                        .shadow(color: .black.opacity(0.15), radius: 24, y: 10)
+                        .padding(32)
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
                 }
             }
             .navigationTitle("Отправить TON")

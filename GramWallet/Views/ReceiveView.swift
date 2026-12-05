@@ -4,49 +4,72 @@ import CoreImage.CIFilterBuiltins
 struct ReceiveView: View {
     @EnvironmentObject var viewModel: WalletViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var copied = false
 
     private let context = CIContext()
     private let filter = CIFilter.qrCodeGenerator()
 
+    private var screenBg: Color {
+        colorScheme == .dark ? .black : Color(.systemGroupedBackground)
+    }
+
+    private var cardBg: Color {
+        colorScheme == .dark ? Color(white: 0.08) : .white
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
+            VStack(spacing: 22) {
                 Spacer()
 
-                VStack(spacing: 16) {
-                    HStack(spacing: 8) {
-                        GLLITSparkleLogo(size: 24, color: .primary, animated: true)
+                VStack(spacing: 18) {
+                    HStack(spacing: 10) {
+                        Image("gllit_logo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 28, height: 28)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         Text(viewModel.activeWalletName)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
+                        Spacer()
+                        Text("TON Mainnet")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.primary.opacity(0.06))
+                            .clipShape(Capsule())
                     }
 
-                    if let qrImage = generateQRCode(from: viewModel.friendlyAddress) {
-                        Image(uiImage: qrImage)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 210, height: 210)
-                            .padding(14)
-                            .background(Color.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .strokeBorder(Color.black.opacity(0.08), lineWidth: 1)
-                            )
+                    ZStack {
+                        if let qrImage = generateQRCode(from: viewModel.friendlyAddress) {
+                            Image(uiImage: qrImage)
+                                .interpolation(.none)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 204, height: 204)
+                                .padding(12)
+                                .background(Color.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+
+                        QRCornerBrackets()
+                            .stroke(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                            .frame(width: 238, height: 238)
                     }
 
                     Text(viewModel.friendlyAddress)
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 6)
                 }
                 .padding(22)
-                .background(Color.white)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .shadow(color: .black.opacity(0.06), radius: 16, y: 6)
+                .background(cardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.06), radius: 18, y: 8)
                 .padding(.horizontal, 24)
 
                 Text("Отправляйте только TON и токены (GRAM, USDT, NOT) в сети TON Mainnet на этот адрес.")
@@ -58,13 +81,14 @@ struct ReceiveView: View {
                 Button {
                     UIPasteboard.general.string = viewModel.friendlyAddress
                     copied = true
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                         copied = false
                     }
                 } label: {
                     Label(copied ? "Адрес скопирован!" : "Скопировать адрес", systemImage: copied ? "checkmark" : "doc.on.doc")
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(colorScheme == .dark ? .black : .white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 54)
                 }
@@ -73,7 +97,7 @@ struct ReceiveView: View {
 
                 Spacer()
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(screenBg.ignoresSafeArea())
             .navigationTitle("Получить")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

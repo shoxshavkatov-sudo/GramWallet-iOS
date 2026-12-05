@@ -201,12 +201,35 @@ public final class TonMainnetClient: Sendable {
     }
 
     public func sendBOC(_ bocData: Data) async throws {
+        let base64 = bocData.base64EncodedString()
+
+        // 1. Primary: TonAPI v2 /blockchain/message
+        let tonAPIURL = tonAPIBase.appendingPathComponent("blockchain/message")
+        var req1 = URLRequest(url: tonAPIURL)
+        req1.httpMethod = "POST"
+        req1.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req1.httpBody = try JSONSerialization.data(withJSONObject: ["boc": base64])
+
+        if let (data, response) = try? await session.data(for: req1),
+           let http = response as? HTTPURLResponse {
+            if (200...299).contains(http.statusCode) {
+                return
+            }
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let err = json["error"] as? String {
+                // If TonAPI explicitly rejected the BOC (e.g. insufficient funds / seqno), surface it
+                if http.statusCode == 400 {
+                    throw TonAPIError.rpcError(err)
+                }
+            }
+        }
+
+        // 2. Fallback: TonCenter v2 /sendBoc
         let url = tonCenterBase.appendingPathComponent("sendBoc")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body = ["boc": bocData.base64EncodedString()]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["boc": base64])
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
