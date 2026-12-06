@@ -49,9 +49,9 @@ private struct LiquidGlassCircleButtonStyle: ButtonStyle {
                 ZStack {
                     AppleSystemBlur()
                         .clipShape(Circle())
-                        .opacity(0.65)
+                        .opacity(0.32)
                     Circle()
-                        .fill(isDark ? Color.white.opacity(configuration.isPressed ? 0.14 : 0.06) : Color.white.opacity(configuration.isPressed ? 0.55 : 0.35))
+                        .fill(isDark ? Color.white.opacity(configuration.isPressed ? 0.12 : 0.03) : Color.white.opacity(configuration.isPressed ? 0.36 : 0.16))
                         .overlay(
                             Circle()
                                 .fill(
@@ -104,9 +104,26 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
             .background {
                 if prominent {
-                    Capsule()
-                        .fill(isDark ? Color.white : Color.black)
-                        .shadow(color: .black.opacity(0.16), radius: 12, y: 5)
+                    ZStack {
+                        Capsule()
+                            .fill(.ultraThinMaterial)
+                            .opacity(0.62)
+                        Capsule()
+                            .fill((isDark ? Color.white : Color.black).opacity(configuration.isPressed ? 0.22 : 0.12))
+                        Capsule()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [
+                                        .white.opacity(isDark ? 0.42 : 0.85),
+                                        .white.opacity(isDark ? 0.10 : 0.18)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 1.0
+                            )
+                    }
+                    .shadow(color: .black.opacity(isDark ? 0.30 : 0.08), radius: 12, y: 5)
                 } else {
                     Capsule()
                         .fill(isDark ? Color.white.opacity(configuration.isPressed ? 0.14 : 0.06) : Color.black.opacity(configuration.isPressed ? 0.09 : 0.04))
@@ -150,45 +167,72 @@ struct FlippingBlackWalletCard: View {
     @State private var dragTilt: CGSize = .zero
     @State private var isDragging = false
     @State private var shimmerPhase = false
+    @State private var prismOffset: CGFloat = -1.2
+    @State private var spinAngle: Double = 0
     @State private var copied = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        let dragX = Double(-dragTilt.height / 18).clamped(to: -7...7)
-        let dragY = Double(dragTilt.width / 18).clamped(to: -7...7)
-        let rotX = isDragging ? dragX : (shimmerPhase ? 1.8 : -1.8)
-        let rotY = isDragging ? dragY : (shimmerPhase ? 2.5 : -2.5)
+        let dragX = Double(-dragTilt.height / 14).clamped(to: -11...11)
+        let dragY = Double(dragTilt.width / 14).clamped(to: -11...11)
+        let rotX = isDragging ? dragX : (shimmerPhase ? 2.2 : -2.2)
+        let rotY = isDragging ? dragY : (shimmerPhase ? 3.2 : -3.2)
         let sheenX = isDragging
-            ? (0.5 + (dragTilt.width / 300).clamped(to: -0.35...0.35))
-            : (shimmerPhase ? 0.78 : 0.22)
+            ? (0.5 + (dragTilt.width / 260).clamped(to: -0.4...0.4))
+            : (shimmerPhase ? 0.82 : 0.18)
         let sheenY = isDragging
-            ? (0.25 + (dragTilt.height / 300).clamped(to: -0.25...0.25))
-            : (shimmerPhase ? 0.45 : 0.18)
+            ? (0.25 + (dragTilt.height / 260).clamped(to: -0.3...0.3))
+            : (shimmerPhase ? 0.48 : 0.16)
 
         ZStack {
                 RoundedRectangle(cornerRadius: 26, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [Color(red: 0.08, green: 0.09, blue: 0.14), Color(white: 0.04), Color.black],
+                            colors: [
+                                Color(red: 0.07, green: 0.08, blue: 0.14),
+                                Color(red: 0.04, green: 0.05, blue: 0.08),
+                                Color.black
+                            ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
                     )
-                    // Ambient holographic obsidian glow
+                    // Ambient holographic obsidian-aurora glow
                     .overlay(
                         RoundedRectangle(cornerRadius: 26, style: .continuous)
                             .fill(
                                 RadialGradient(
                                     colors: [
-                                        Color(red: 0.24, green: 0.45, blue: 0.98).opacity(0.22),
-                                        Color(red: 0.08, green: 0.72, blue: 0.92).opacity(0.08),
+                                        Color(red: 0.25, green: 0.52, blue: 1.0).opacity(0.28),
+                                        Color(red: 0.48, green: 0.24, blue: 0.96).opacity(0.14),
+                                        Color(red: 0.06, green: 0.82, blue: 0.92).opacity(0.08),
                                         Color.clear
                                     ],
-                                    center: UnitPoint(x: shimmerPhase ? 0.85 : 0.72, y: 0.18),
+                                    center: UnitPoint(x: shimmerPhase ? 0.86 : 0.68, y: shimmerPhase ? 0.22 : 0.14),
                                     startRadius: 8,
-                                    endRadius: 210
+                                    endRadius: 230
                                 )
                             )
+                    )
+                    // Unique diagonal prism foil sweep
+                    .overlay(
+                        GeometryReader { geo in
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.0),
+                                    .init(color: Color.cyan.opacity(0.10), location: 0.35),
+                                    .init(color: Color.white.opacity(0.18), location: 0.5),
+                                    .init(color: Color.purple.opacity(0.12), location: 0.65),
+                                    .init(color: .clear, location: 1.0)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                            .frame(width: geo.size.width * 0.75)
+                            .offset(x: prismOffset * geo.size.width)
+                            .blendMode(.screen)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     )
                     // Dynamic specular sheen
                     .overlay(
@@ -196,8 +240,8 @@ struct FlippingBlackWalletCard: View {
                             .fill(
                                 RadialGradient(
                                     colors: [
-                                        Color.white.opacity(0.20),
-                                        Color.white.opacity(0.04),
+                                        Color.white.opacity(0.22),
+                                        Color.white.opacity(0.05),
                                         Color.clear
                                     ],
                                     center: UnitPoint(x: sheenX, y: sheenY),
@@ -340,9 +384,17 @@ struct FlippingBlackWalletCard: View {
                 .padding(20)
             }
             .frame(height: 200)
-            .shadow(color: .black.opacity(0.32), radius: 18, x: CGFloat(-rotY) * 0.6, y: 10 + CGFloat(rotX) * 0.4)
+            .shadow(color: .black.opacity(0.36), radius: 20, x: CGFloat(-rotY) * 0.6, y: 12 + CGFloat(rotX) * 0.4)
             .rotation3DEffect(.degrees(rotX), axis: (x: 1, y: 0, z: 0), perspective: 0.65)
-            .rotation3DEffect(.degrees(rotY), axis: (x: 0, y: 1, z: 0), perspective: 0.65)
+            .rotation3DEffect(.degrees(rotY + spinAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.65)
+            .onTapGesture(count: 2) {
+                if hapticsEnabled {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                }
+                withAnimation(.spring(response: 0.75, dampingFraction: 0.68)) {
+                    spinAngle += 360
+                }
+            }
             .gesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { value in
@@ -361,6 +413,9 @@ struct FlippingBlackWalletCard: View {
             .onAppear {
                 withAnimation(.easeInOut(duration: 4.0).repeatForever(autoreverses: true)) {
                     shimmerPhase = true
+                }
+                withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: false)) {
+                    prismOffset = 1.4
                 }
             }
     }

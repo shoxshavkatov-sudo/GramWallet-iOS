@@ -526,47 +526,23 @@ struct DashboardView: View {
                     }
                 }
 
-                Section("Блокчейн и сеть") {
-                    iosSettingsRow(icon: "globe", color: .green, title: "Сеть", detail: "TON Mainnet")
-                    iosSettingsRow(
-                        icon: "antenna.radiowaves.left.and.right",
-                        color: .blue,
-                        title: "Статус узла",
-                        detail: viewModel.overview?.masterchainSeqno.map { "#\($0)" }
-                            ?? (viewModel.overview?.isConnected == true ? "Онлайн" : "...")
-                    )
-                    iosSettingsRow(icon: "cpu", color: .indigo, title: "Смарт-контракт", detail: "Wallet W5 (v5r1)")
-                }
-                .listRowBackground(rowBg)
-
-                Section("Подключённые dApp") {
-                    if viewModel.tonConnect.sessions.isEmpty {
+                Section {
+                    NavigationLink {
+                        ConnectedDAppsView()
+                    } label: {
                         HStack(spacing: 12) {
-                            iosIconBadge(icon: "link", color: .gray)
-                            Text("Нет активных подключений")
-                                .foregroundStyle(.secondary)
-                        }
-                    } else {
-                        ForEach(viewModel.tonConnect.sessions) { session in
-                            HStack(spacing: 12) {
-                                iosIconBadge(icon: "globe", color: .green)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(session.dAppName)
-                                        .font(.subheadline.weight(.semibold))
-                                    Text(session.dAppURL)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
-                                }
-                                Spacer()
-                                Button("Отключить") {
-                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                                        viewModel.tonConnect.disconnectSession(session)
-                                    }
-                                }
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.red)
+                            iosIconBadge(icon: "link.circle.fill", color: .blue)
+                            Text("Подключенные приложения dApp")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if !viewModel.tonConnect.sessions.isEmpty {
+                                Text("\(viewModel.tonConnect.sessions.count)")
+                                    .font(.caption.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.green)
+                                    .clipShape(Capsule())
                             }
                         }
                     }
@@ -1140,5 +1116,103 @@ private struct TransactionDetailSheet: View {
                 .textSelection(.enabled)
         }
         .padding(.vertical, 2)
+    }
+}
+
+private struct ConnectedDAppsView: View {
+    @EnvironmentObject var viewModel: WalletViewModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var screenBg: Color {
+        colorScheme == .dark ? Color.black : Color(.systemGroupedBackground)
+    }
+
+    private var rowBg: Color {
+        colorScheme == .dark ? Color(white: 0.08) : Color.white
+    }
+
+    var body: some View {
+        List {
+            if viewModel.tonConnect.sessions.isEmpty {
+                ContentUnavailableView(
+                    "Нет подключённых dApp",
+                    systemImage: "link.badge.plus",
+                    description: Text("Откройте Fragment, Getgems или любой другой dApp в браузере и подключите кошелёк.")
+                )
+                .listRowBackground(Color.clear)
+            } else {
+                Section {
+                    ForEach(viewModel.tonConnect.sessions) { session in
+                        HStack(spacing: 12) {
+                            dAppIcon(for: session.dAppURL)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(session.dAppName)
+                                    .font(.subheadline.weight(.semibold))
+                                Text(session.dAppURL)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            Spacer()
+                            Button("Отключить") {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                                    viewModel.tonConnect.disconnectSession(session)
+                                }
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.red)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                } header: {
+                    Text("Активные браузеры и сайты")
+                }
+                .listRowBackground(rowBg)
+
+                if viewModel.tonConnect.sessions.count > 1 {
+                    Section {
+                        Button("Отключить все приложения", role: .destructive) {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                for s in viewModel.tonConnect.sessions {
+                                    viewModel.tonConnect.disconnectSession(s)
+                                }
+                            }
+                        }
+                    }
+                    .listRowBackground(rowBg)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(screenBg.ignoresSafeArea())
+        .navigationTitle("Подключённые dApp")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func dAppIcon(for urlString: String) -> some View {
+        let low = urlString.lowercased()
+        let asset: String? = low.contains("fragment") ? "fragment_logo"
+            : low.contains("getgems") ? "getgems_logo"
+            : low.contains("tonviewer") ? "tonviewer_logo"
+            : low.contains("gllit") ? "gllit_app_logo"
+            : nil
+
+        if let asset {
+            Image(asset)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 36, height: 36)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        } else {
+            Image(systemName: "globe")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(Color.blue.gradient)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
     }
 }

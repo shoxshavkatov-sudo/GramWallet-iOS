@@ -159,14 +159,14 @@ struct SendView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 if viewModel.isSending {
-                                    ProgressView().tint(colorScheme == .dark ? .black : .white)
+                                    ProgressView().tint(.primary)
                                 } else {
                                     Image(systemName: "arrow.up.circle.fill")
                                     Text("Отправить")
                                         .font(.headline)
                                 }
                             }
-                            .foregroundStyle(colorScheme == .dark ? .black : .white)
+                            .foregroundStyle(.primary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 54)
                         }
