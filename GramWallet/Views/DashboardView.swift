@@ -155,10 +155,10 @@ struct DashboardView: View {
                 lockManager.setPin(pin)
             }
         }
-        .sheet(isPresented: $showChat) {
+        .fullScreenCover(isPresented: $showChat) {
             ChatView()
         }
-        .sheet(item: Binding(
+        .fullScreenCover(item: Binding(
             get: { viewModel.pendingChatUsername.map { IdentifiableString(value: $0) } },
             set: { if $0 == nil { viewModel.pendingChatUsername = nil } }
         )) { item in
@@ -302,15 +302,6 @@ struct DashboardView: View {
                         Spacer()
 
                         Button {
-                            showChat = true
-                        } label: {
-                            Image(systemName: "bubble.left.and.bubble.right.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.primary)
-                        }
-                        .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
-
-                        Button {
                             withAnimation(.easeInOut(duration: 0.25)) {
                                 let isCurrentlyDark = appThemeRaw == AppTheme.dark.rawValue
                                 appThemeRaw = isCurrentlyDark ? AppTheme.light.rawValue : AppTheme.dark.rawValue
@@ -318,6 +309,15 @@ struct DashboardView: View {
                         } label: {
                             Image(systemName: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill")
                                 .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
+
+                        Button {
+                            showChat = true
+                        } label: {
+                            Image(systemName: "bubble.left.and.bubble.right.fill")
+                                .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(.primary)
                         }
                         .buttonStyle(TrueGlassCircleButtonStyle(size: 40))

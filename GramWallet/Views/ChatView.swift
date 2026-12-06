@@ -1,10 +1,14 @@
 import CryptoKit
+import GramCore
 import SwiftUI
 
 struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     let id: String
     let senderUsername: String
     let senderName: String
+    let senderAddress: String?
+    let senderPubKeyHex: String?
+    let signatureHex: String?
     let text: String
     let timestamp: TimeInterval
 }
@@ -35,7 +39,7 @@ final class ChatService: ObservableObject {
     @Published var conversations: [ChatConversation] = []
     @Published var isSending = false
 
-    private let storageKey = "gllit_chat_conversations_v1"
+    private let storageKey = "gllit_chat_conversations_v2"
     private let relayBase = "https://ntfy.sh"
     private var pollTask: Task<Void, Never>?
 
@@ -64,11 +68,11 @@ final class ChatService: ObservableObject {
         let a = Self.cleanUsername(userA)
         let b = Self.cleanUsername(userB)
         let pair = a < b ? "\(a):\(b)" : "\(b):\(a)"
-        return "gllit_dm_\(sha256Hex(pair))"
+        return "gllit_ton_dm_\(sha256Hex(pair))"
     }
 
     func directoryTopic(for username: String) -> String {
-        "gllit_dir_\(sha256Hex(Self.cleanUsername(username)))"
+        "gllit_ton_dir_\(sha256Hex(Self.cleanUsername(username)))"
     }
 
     func publishProfile(username: String, displayName: String, address: String) async {
@@ -147,18 +151,42 @@ final class ChatService: ObservableObject {
         return conv
     }
 
-    func sendMessage(text: String, myUsername: String, myName: String, to peerUsername: String) async {
+    func sendMessage(
+        text: String,
+        myUsername: String,
+        myName: String,
+        wallet: TonWalletInstance?,
+        to peerUsername: String
+    ) async {
         let cleanText = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let me = Self.cleanUsername(myUsername)
         let peer = Self.cleanUsername(peerUsername)
         guard !cleanText.isEmpty, !me.isEmpty, !peer.isEmpty else { return }
 
+        let ts = Date().timeIntervalSince1970
+        let id = UUID().uuidString
+
+        // Sign message with TON wallet Ed25519 key (100% free, zero gas)
+        var sigHex: String? = nil
+        var pubHex: String? = nil
+        let myAddr = wallet?.address.toString(bounceable: false)
+        if let wallet {
+            let digest = Data(SHA256.hash(data: Data("\(id):\(me):\(cleanText):\(Int(ts))".utf8)))
+            if let sig = try? wallet.sign(digest) {
+                sigHex = sig.map { String(format: "%02x", $0) }.joined()
+                pubHex = wallet.publicKey.map { String(format: "%02x", $0) }.joined()
+            }
+        }
+
         let msg = ChatMessage(
-            id: UUID().uuidString,
+            id: id,
             senderUsername: me,
             senderName: myName,
+            senderAddress: myAddr,
+            senderPubKeyHex: pubHex,
+            signatureHex: sigHex,
             text: cleanText,
-            timestamp: Date().timeIntervalSince1970
+            timestamp: ts
         )
 
         appendMessage(msg, peerUsername: peer)
@@ -185,7 +213,7 @@ final class ChatService: ObservableObject {
         pollTask = Task {
             while !Task.isCancelled {
                 await fetchMessages(myUsername: me, peerUsername: peer)
-                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                try? await Task.sleep(nanoseconds: 2_200_000_000)
             }
         }
     }
@@ -230,6 +258,9 @@ final class ChatService: ObservableObject {
             if !conversations[idx].messages.contains(where: { $0.id == msg.id }) {
                 conversations[idx].messages.append(msg)
                 conversations[idx].messages.sort { $0.timestamp < $1.timestamp }
+                if msg.senderUsername == peerUsername, let addr = msg.senderAddress, !addr.isEmpty {
+                    conversations[idx].peerAddress = addr
+                }
                 let updated = conversations.remove(at: idx)
                 conversations.insert(updated, at: 0)
                 save()
@@ -239,7 +270,7 @@ final class ChatService: ObservableObject {
                 id: peerUsername,
                 peerUsername: peerUsername,
                 peerDisplayName: msg.senderUsername == peerUsername ? msg.senderName : "@\(peerUsername)",
-                peerAddress: nil,
+                peerAddress: msg.senderUsername == peerUsername ? msg.senderAddress : nil,
                 messages: [msg]
             )
             conversations.insert(conv, at: 0)
@@ -282,7 +313,6 @@ struct ChatView: View {
     @State private var usernameDraft = ""
     @State private var showSetUsername = false
     @State private var isSearchingUser = false
-    @State private var copiedLink = false
 
     private var screenBg: Color {
         colorScheme == .dark ? .black : Color(.systemGroupedBackground)
@@ -304,7 +334,7 @@ struct ChatView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Задайте @username для общения")
                                 .font(.headline)
-                            Text("Регистрация не нужна — ваш чат привязан к кошельку. Другие пользователи смогут найти вас по @username или ссылке.")
+                            Text("Регистрация не нужна — сообщения подписываются ключом вашего TON-кошелька и отправляются бесплатно.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Button("Выбрать @username") {
@@ -319,7 +349,6 @@ struct ChatView: View {
                     }
                 }
 
-                // Direct @username search result row (Telegram style)
                 let cleanedSearch = ChatService.cleanUsername(searchText)
                 if !cleanedSearch.isEmpty && cleanedSearch != ChatService.cleanUsername(chatUsername) {
                     Section("Глобальный поиск") {
@@ -424,6 +453,7 @@ struct ChatView: View {
             }
             .navigationDestination(item: $activePeerUsername) { peer in
                 ChatThreadView(peerUsername: peer)
+                    .environmentObject(viewModel)
             }
             .onAppear {
                 if let initial = initialPeerUsername {
@@ -479,11 +509,14 @@ struct ChatView: View {
 private struct ChatThreadView: View {
     let peerUsername: String
 
+    @EnvironmentObject var viewModel: WalletViewModel
     @ObservedObject private var chatService = ChatService.shared
     @AppStorage("chatUsername") private var chatUsername = ""
     @AppStorage("profileName") private var profileName = "GLLIT User"
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
     @State private var messageText = ""
+    @State private var showSendTON = false
 
     private var conversation: ChatConversation? {
         chatService.conversations.first(where: { $0.peerUsername == peerUsername })
@@ -497,99 +530,193 @@ private struct ChatThreadView: View {
         ChatService.cleanUsername(chatUsername)
     }
 
+    private var peerName: String {
+        conversation?.peerDisplayName ?? "@\(peerUsername)"
+    }
+
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(messages) { msg in
-                        let isMine = msg.senderUsername == myCleanUsername
-                        HStack {
-                            if isMine { Spacer(minLength: 52) }
+        ZStack {
+            (colorScheme == .dark ? Color.black : Color(.systemGroupedBackground))
+                .ignoresSafeArea()
 
-                            VStack(alignment: isMine ? .trailing : .leading, spacing: 3) {
-                                Text(msg.text)
-                                    .font(.system(.body, design: .rounded))
-                                    .foregroundStyle(isMine ? .white : .primary)
-
-                                Text(Date(timeIntervalSince1970: msg.timestamp).formatted(date: .omitted, time: .shortened))
-                                    .font(.system(size: 10, design: .rounded))
-                                    .foregroundStyle(isMine ? Color.white.opacity(0.75) : .secondary)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background {
-                                if isMine {
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .fill(LinearGradient(colors: [.blue, Color(red: 0.12, green: 0.48, blue: 0.96)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                } else {
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .fill(.ultraThinMaterial)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.6)
-                                        )
-                                }
-                            }
-
-                            if !isMine { Spacer(minLength: 52) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(messages) { msg in
+                            let isMine = msg.senderUsername == myCleanUsername
+                            messageBubble(msg: msg, isMine: isMine)
+                                .id(msg.id)
                         }
-                        .id(msg.id)
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-            }
-            .onChange(of: messages.count) { _, _ in
-                if let lastId = messages.last?.id {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                        proxy.scrollTo(lastId, anchor: .bottom)
+                .onChange(of: messages.count) { _, _ in
+                    if let lastId = messages.last?.id {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                            proxy.scrollTo(lastId, anchor: .bottom)
+                        }
                     }
                 }
             }
         }
-        .background((colorScheme == .dark ? Color.black : Color(.systemGroupedBackground)).ignoresSafeArea())
-        // Telegram iOS-style bottom input toolbar
+        .navigationBarBackButtonHidden(true)
+        // Telegram iOS 26 Glass Top Bar
+        .safeAreaInset(edge: .top) {
+            HStack(spacing: 12) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.primary)
+                }
+                .buttonStyle(TrueGlassCircleButtonStyle(size: 38))
+
+                Spacer()
+
+                VStack(spacing: 1) {
+                    Text(peerName)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text("в сети · TON")
+                        .font(.system(size: 11, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Circle()
+                    .fill(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 38, height: 38)
+                    .overlay(
+                        Text(String(peerName.replacingOccurrences(of: "@", with: "").prefix(1)).uppercased())
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.white)
+                    )
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(.ultraThinMaterial)
+        }
+        // Telegram iOS 26 Glass Bottom Input Toolbar
         .safeAreaInset(edge: .bottom) {
-            HStack(alignment: .bottom, spacing: 10) {
-                TextField("Сообщение...", text: $messageText, axis: .vertical)
-                    .lineLimit(1...5)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            HStack(alignment: .bottom, spacing: 8) {
+                Button {
+                    showSendTON = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.primary)
+                }
+                .buttonStyle(TrueGlassCircleButtonStyle(size: 38))
+
+                inputPill {
+                    TextField("сообщение", text: $messageText, axis: .vertical)
+                        .lineLimit(1...5)
+                        .font(.system(size: 16, design: .rounded))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                }
 
                 Button {
-                    let textToSend = messageText
-                    messageText = ""
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    Task {
-                        await chatService.sendMessage(
-                            text: textToSend,
-                            myUsername: chatUsername,
-                            myName: profileName,
-                            to: peerUsername
-                        )
-                    }
+                    sendCurrentMessage()
                 } label: {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
-                        .background(messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.gray.opacity(0.35) : Color.blue)
-                        .clipShape(Circle())
+                    Image(systemName: messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "mic" : "arrow.up")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.primary : Color.blue)
                 }
+                .buttonStyle(TrueGlassCircleButtonStyle(size: 38))
                 .disabled(messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(.ultraThinMaterial)
         }
-        .navigationTitle(conversation?.peerDisplayName ?? "@\(peerUsername)")
-        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showSendTON) {
+            SendView(initialDestination: conversation?.peerAddress ?? "")
+        }
         .onAppear {
             chatService.startPolling(myUsername: chatUsername, peerUsername: peerUsername)
         }
         .onDisappear {
             chatService.stopPolling()
+        }
+    }
+
+    @ViewBuilder
+    private func messageBubble(msg: ChatMessage, isMine: Bool) -> some View {
+        let timeStr = Date(timeIntervalSince1970: msg.timestamp).formatted(date: .omitted, time: .shortened)
+        HStack {
+            if isMine { Spacer(minLength: 56) }
+
+            HStack(alignment: .bottom, spacing: 6) {
+                Text(msg.text)
+                    .font(.system(size: 16, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                HStack(spacing: 2) {
+                    Text(timeStr)
+                        .font(.system(size: 11, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    if isMine {
+                        Image(systemName: msg.signatureHex != nil ? "checkmark.seal.fill" : "checkmark")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background {
+                if isMine {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(colorScheme == .dark ? Color.white.opacity(0.16) : Color.blue.opacity(0.14))
+                } else {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.6), lineWidth: 0.5)
+                        )
+                }
+            }
+
+            if !isMine { Spacer(minLength: 56) }
+        }
+    }
+
+    @ViewBuilder
+    private func inputPill<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content()
+                .glassEffect(.clear.interactive(), in: .capsule)
+        } else {
+            content()
+                .background(Color.primary.opacity(0.08), in: Capsule())
+        }
+        #else
+        content()
+            .background(Color.primary.opacity(0.08), in: Capsule())
+        #endif
+    }
+
+    private func sendCurrentMessage() {
+        let textToSend = messageText
+        guard !textToSend.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        messageText = ""
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Task {
+            await chatService.sendMessage(
+                text: textToSend,
+                myUsername: chatUsername,
+                myName: profileName,
+                wallet: viewModel.wallet,
+                to: peerUsername
+            )
         }
     }
 }
