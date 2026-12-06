@@ -694,7 +694,7 @@ private struct DAppWebViewContainer: View {
                 let jsonStr = String(data: data, encoding: .utf8) ?? "{}"
                 isExecutingJSTx = false
                 pendingJSTx = nil
-                webViewRef?.evaluateJavaScript("window.__gllitTCResolve(\(jsLiteral(tx.id)), \(jsonStr));")
+                _ = try? await webViewRef?.evaluateJavaScript("window.__gllitTCResolve(\(jsLiteral(tx.id)), \(jsonStr));")
             } catch {
                 isExecutingJSTx = false
                 jsErrorText = error.localizedDescription
