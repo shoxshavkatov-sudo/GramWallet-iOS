@@ -222,23 +222,16 @@ struct FlippingBlackWalletCard: View {
     @Binding var hideBalance: Bool
     var onRename: (() -> Void)? = nil
 
-    @State private var dragTilt: CGSize = .zero
-    @State private var isDragging = false
     @State private var spinAngle: Double = 0
     @State private var copied = false
+    @State private var ambientGlow = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
         let theme = WalletCardTheme.forWallet(id: walletId, index: cardIndex)
-        let dragX = Double(-dragTilt.height / 16).clamped(to: -10...10)
-        let dragY = Double(dragTilt.width / 16).clamped(to: -10...10)
-        let rotX = isDragging ? dragX : 0
-        let rotY = isDragging ? dragY : 0
-        let sheenX = isDragging ? (0.5 + (dragTilt.width / 260).clamped(to: -0.35...0.35)) : 0.78
-        let sheenY = isDragging ? (0.25 + (dragTilt.height / 260).clamped(to: -0.25...0.25)) : 0.22
 
         ZStack {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: theme.baseColors,
@@ -248,14 +241,14 @@ struct FlippingBlackWalletCard: View {
                 )
                 // Soft ambient corner glow
                 .overlay(
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .fill(
                             RadialGradient(
                                 colors: [
-                                    theme.accentGlow.opacity(0.18),
+                                    theme.accentGlow.opacity(ambientGlow ? 0.22 : 0.14),
                                     Color.clear
                                 ],
-                                center: UnitPoint(x: sheenX, y: sheenY),
+                                center: UnitPoint(x: ambientGlow ? 0.85 : 0.72, y: 0.2),
                                 startRadius: 12,
                                 endRadius: 220
                             )
@@ -382,38 +375,26 @@ struct FlippingBlackWalletCard: View {
                         .scaledToFit()
                         .foregroundStyle(.white)
                         .frame(width: 32, height: 32)
-                        .offset(x: CGFloat(rotY) * 0.35, y: CGFloat(-rotX) * 0.35)
                 }
             }
             .padding(20)
         }
-        .frame(height: 200)
-        .shadow(color: .black.opacity(0.32), radius: 18, x: CGFloat(-rotY) * 0.5, y: 10 + CGFloat(rotX) * 0.35)
-        .rotation3DEffect(.degrees(rotX), axis: (x: 1, y: 0, z: 0), perspective: 0.68)
-        .rotation3DEffect(.degrees(rotY + spinAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.68)
+        .frame(height: 198)
+        .shadow(color: .black.opacity(0.24), radius: 12, y: 6)
+        .rotation3DEffect(.degrees(spinAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.7)
         .onTapGesture(count: 2) {
             if hapticsEnabled {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             }
-            withAnimation(.spring(response: 0.70, dampingFraction: 0.72)) {
+            withAnimation(.spring(response: 0.65, dampingFraction: 0.74)) {
                 spinAngle += 360
             }
         }
-        .gesture(
-            DragGesture(minimumDistance: 6)
-                .onChanged { value in
-                    isDragging = true
-                    withAnimation(.interactiveSpring(response: 0.2, dampingFraction: 0.76)) {
-                        dragTilt = value.translation
-                    }
-                }
-                .onEnded { _ in
-                    isDragging = false
-                    withAnimation(.spring(response: 0.5, dampingFraction: 0.68)) {
-                        dragTilt = .zero
-                    }
-                }
-        )
+        .onAppear {
+            withAnimation(.easeInOut(duration: 3.5).repeatForever(autoreverses: true)) {
+                ambientGlow = true
+            }
+        }
     }
 
     @ViewBuilder

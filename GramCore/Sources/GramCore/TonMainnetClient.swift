@@ -175,8 +175,8 @@ public final class TonMainnetClient: Sendable {
             self.session = session
         } else {
             let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 6
-            config.timeoutIntervalForResource = 12
+            config.timeoutIntervalForRequest = 10
+            config.timeoutIntervalForResource = 18
             config.waitsForConnectivity = false
             self.session = URLSession(configuration: config)
         }
@@ -223,9 +223,6 @@ public final class TonMainnetClient: Sendable {
         let txs = (try? await txsTask) ?? []
 
         let connected = (blockSeqno != nil) || accountReachable
-        if !connected {
-            throw TonAPIError.networkError("Нет ответа от узлов TON Mainnet")
-        }
 
         return WalletOverview(
             tonBalanceNanotons: balance,
@@ -334,15 +331,25 @@ public final class TonMainnetClient: Sendable {
 
         // 2. Fallback: TonCenter v2 /getMasterchainInfo
         let url = tonCenterBase.appendingPathComponent("getMasterchainInfo")
-        let (data, http) = try await dataWithRetry(for: URLRequest(url: url))
-        guard (200...299).contains(http.statusCode),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let result = json["result"] as? [String: Any],
-              let last = result["last"] as? [String: Any],
-              let seqno = last["seqno"] as? Int else {
-            return nil
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: url)),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let result = json["result"] as? [String: Any],
+           let last = result["last"] as? [String: Any],
+           let seqno = last["seqno"] as? Int {
+            return seqno
         }
-        return seqno
+
+        // 3. Fallback: Tonhub v4 /block/latest
+        if let tonhubURL = URL(string: "https://mainnet-v4.tonhubapi.com/block/latest"),
+           let (data, http) = try? await dataWithRetry(for: URLRequest(url: tonhubURL), retries: 0),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let last = json["last"] as? [String: Any],
+           let seqno = last["seqno"] as? Int {
+            return seqno
+        }
+        return nil
     }
 
     private func fetchAccountInfo(address: String) async -> (UInt64, Bool, Bool) {
@@ -370,6 +377,17 @@ public final class TonMainnetClient: Sendable {
             let bal = UInt64((result["balance"] as? String) ?? "0") ?? 0
             let state = (result["state"] as? String) ?? "uninitialized"
             return (bal, state == "active", true)
+        }
+
+        // Fallback 2: TonCenter v3 account
+        var v3Comp = URLComponents(url: tonCenterV3Base.appendingPathComponent("account"), resolvingAgainstBaseURL: false)!
+        v3Comp.queryItems = [URLQueryItem(name: "address", value: address)]
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: v3Comp.url!)),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            let bal = UInt64((json["balance"] as? String) ?? "0") ?? 0
+            let status = (json["status"] as? String) ?? "uninit"
+            return (bal, status == "active", true)
         }
 
         return (0, false, false)

@@ -76,15 +76,12 @@ final class WalletViewModel: ObservableObject {
         do {
             let valid = try TonMnemonic.validate(words: words)
             let trimmed = customName?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let name = (trimmed?.isEmpty == false) ? trimmed! : "GLLIT #\(wallets.count + 1)"
+            let name = (trimmed?.isEmpty == false) ? trimmed! : (wallets.isEmpty ? "Кошелёк" : "Кошелёк \(wallets.count + 1)")
             let entry = StoredWallet(id: UUID(), name: name, words: valid)
             wallets.append(entry)
             try KeychainStorage.saveWallets(wallets)
             try KeychainStorage.saveActiveWalletId(entry.id)
             activeWalletId = entry.id
-            if animateReveal {
-                showWalletReveal = true
-            }
             await restoreActive(stored: entry)
         } catch {
             errorMessage = error.localizedDescription
@@ -104,8 +101,16 @@ final class WalletViewModel: ObservableObject {
         guard stored.id != activeWalletId else { return }
         activeWalletId = stored.id
         try? KeychainStorage.saveActiveWalletId(stored.id)
-        overview = nil
-        await restoreActive(stored: stored)
+        errorMessage = nil
+        do {
+            let key = try TonMnemonic.derivePrivateKey(from: stored.words)
+            let w5 = try WalletV5R1(privateKey: key)
+            self.mnemonic = stored.words
+            self.wallet = w5
+            await refresh()
+        } catch {
+            self.errorMessage = error.localizedDescription
+        }
     }
 
     func renameWallet(id: UUID, to newName: String) {
@@ -136,7 +141,9 @@ final class WalletViewModel: ObservableObject {
         do {
             self.overview = try await client.fetchOverview(for: wallet.address)
         } catch {
-            self.errorMessage = error.localizedDescription
+            if self.overview == nil {
+                self.errorMessage = error.localizedDescription
+            }
         }
         isLoading = false
     }

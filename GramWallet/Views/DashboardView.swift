@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import GramCore
 
@@ -58,8 +59,14 @@ struct DashboardView: View {
     @State private var renameTargetWallet: StoredWallet?
     @State private var renameText = ""
     @State private var sparkleTrigger = 0
+    @State private var logoSpinAngle: Double = 0
     @State private var appeared = false
     @State private var livePulse = false
+    @AppStorage("profileName") private var profileName = "Мой профиль"
+    @State private var showEditProfileName = false
+    @State private var profileNameDraft = ""
+    @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var avatarImage: UIImage?
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.light.rawValue
 
@@ -90,7 +97,11 @@ struct DashboardView: View {
                 Text(tab.title)
                     .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
             }
-            .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+            .foregroundStyle(
+                isSelected
+                    ? (colorScheme == .dark ? Color.white : Color.primary)
+                    : (colorScheme == .dark ? Color.white.opacity(0.76) : Color.primary.opacity(0.62))
+            )
             .animation(.spring(response: 0.24, dampingFraction: 0.72), value: isSelected)
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.86), value: selectedTab)
@@ -200,17 +211,29 @@ struct DashboardView: View {
                 renameTargetWallet = nil
             }
         }
-        .overlay {
-            if viewModel.showWalletReveal {
-                WalletRevealOverlay(
-                    walletName: viewModel.activeWalletName,
-                    address: viewModel.friendlyAddress
-                ) {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                        viewModel.showWalletReveal = false
+        .alert("Имя профиля", isPresented: $showEditProfileName) {
+            TextField("Ваше имя", text: $profileNameDraft)
+            Button("Сохранить") {
+                let clean = profileNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !clean.isEmpty { profileName = clean }
+            }
+            Button("Отмена", role: .cancel) {}
+        }
+        .onAppear {
+            loadAvatarFromDisk()
+        }
+        .onChange(of: selectedPhotoItem) { _, newItem in
+            guard let newItem else { return }
+            Task {
+                if let data = try? await newItem.loadTransferable(type: Data.self),
+                   let img = UIImage(data: data) {
+                    saveAvatarToDisk(img)
+                    await MainActor.run {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
+                            avatarImage = img
+                        }
                     }
                 }
-                .transition(.opacity)
             }
         }
     }
@@ -224,6 +247,9 @@ struct DashboardView: View {
                     HStack(spacing: 10) {
                         Button {
                             sparkleTrigger += 1
+                            withAnimation(.spring(response: 0.6, dampingFraction: 0.65)) {
+                                logoSpinAngle += 360
+                            }
                             if hapticsEnabled {
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                             }
@@ -235,6 +261,7 @@ struct DashboardView: View {
                                     .scaledToFit()
                                     .foregroundStyle(.primary)
                                     .frame(width: 28, height: 28)
+                                    .rotationEffect(.degrees(logoSpinAngle))
                                 SparkleBurstView(trigger: sparkleTrigger)
                             }
                         }
@@ -264,43 +291,58 @@ struct DashboardView: View {
                     }
                     .padding(.top, 4)
 
-                    // Swipeable Multi-Card Carousel
-                    TabView(selection: $cardPage) {
-                        ForEach(Array(viewModel.wallets.enumerated()), id: \.element.id) { idx, w in
-                            FlippingBlackWalletCard(
-                                walletId: w.id,
-                                cardIndex: idx,
-                                walletName: w.name,
-                                heroBalance: w.id == viewModel.activeWalletId ? formattedHeroBalance : "—",
-                                address: w.id == viewModel.activeWalletId ? viewModel.friendlyAddress : "",
-                                shortAddress: w.id == viewModel.activeWalletId ? shortAddress(viewModel.friendlyAddress) : "Нажмите для переключения",
-                                hideBalance: $hideBalance,
-                                onRename: {
-                                    renameTargetWallet = w
-                                    renameText = w.name
+                    // Swipeable Multi-Card Carousel (instant horizontal swipe, zero bottom box)
+                    VStack(spacing: 8) {
+                        TabView(selection: $cardPage) {
+                            ForEach(Array(viewModel.wallets.enumerated()), id: \.element.id) { idx, w in
+                                FlippingBlackWalletCard(
+                                    walletId: w.id,
+                                    cardIndex: idx,
+                                    walletName: w.name,
+                                    heroBalance: w.id == viewModel.activeWalletId ? formattedHeroBalance : "—",
+                                    address: w.id == viewModel.activeWalletId ? viewModel.friendlyAddress : "",
+                                    shortAddress: w.id == viewModel.activeWalletId ? shortAddress(viewModel.friendlyAddress) : "Свайпните для выбора",
+                                    hideBalance: $hideBalance,
+                                    onRename: {
+                                        renameTargetWallet = w
+                                        renameText = w.name
+                                    }
+                                )
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 6)
+                                .tag(idx)
+                            }
+
+                            AddWalletCarouselCard(
+                                onCreate: {
+                                    if let words = viewModel.generatePendingMnemonic() {
+                                        newWalletWords = words
+                                        showAddSeedBackup = true
+                                    }
+                                },
+                                onImport: {
+                                    importSeedText = ""
+                                    showImportWallet = true
                                 }
                             )
-                            .padding(.horizontal, 2)
-                            .tag(idx)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 6)
+                            .tag(viewModel.wallets.count)
                         }
+                        .tabViewStyle(.page(indexDisplayMode: .never))
+                        .frame(height: 214)
+                        .padding(.horizontal, -16)
 
-                        AddWalletCarouselCard(
-                            onCreate: {
-                                if let words = viewModel.generatePendingMnemonic() {
-                                    newWalletWords = words
-                                    showAddSeedBackup = true
-                                }
-                            },
-                            onImport: {
-                                importSeedText = ""
-                                showImportWallet = true
+                        // Sleek minimal pill dots
+                        HStack(spacing: 6) {
+                            ForEach(0...viewModel.wallets.count, id: \.self) { idx in
+                                Capsule()
+                                    .fill(idx == cardPage ? Color.primary : Color.primary.opacity(0.2))
+                                    .frame(width: idx == cardPage ? 16 : 6, height: 5)
                             }
-                        )
-                        .padding(.horizontal, 2)
-                        .tag(viewModel.wallets.count)
+                        }
+                        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: cardPage)
                     }
-                    .tabViewStyle(.page(indexDisplayMode: .automatic))
-                    .frame(height: 232)
                     .onChange(of: cardPage) { _, newIdx in
                         if newIdx < viewModel.wallets.count {
                             let target = viewModel.wallets[newIdx]
@@ -314,7 +356,7 @@ struct DashboardView: View {
                     }
                     .onChange(of: viewModel.activeWalletId) { _, activeId in
                         if let idx = viewModel.wallets.firstIndex(where: { $0.id == activeId }), idx != cardPage {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                            withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
                                 cardPage = idx
                             }
                         }
@@ -502,38 +544,80 @@ struct DashboardView: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                                .frame(width: 52, height: 52)
-                            Image("gllit_symbol")
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 30, height: 30)
-                        }
+                        PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                            ZStack(alignment: .bottomTrailing) {
+                                if let avatarImage {
+                                    Image(uiImage: avatarImage)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 58, height: 58)
+                                        .clipShape(Circle())
+                                } else {
+                                    Circle()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [.blue, .indigo],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            )
+                                        )
+                                        .frame(width: 58, height: 58)
+                                        .overlay(
+                                            Text(String(profileName.prefix(1)).uppercased())
+                                                .font(.system(size: 24, weight: .bold, design: .rounded))
+                                                .foregroundStyle(.white)
+                                        )
+                                }
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(viewModel.activeWalletName)
-                                .font(.headline)
+                                Image(systemName: "camera.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 20, height: 20)
+                                    .background(Color.black.opacity(0.75))
+                                    .clipShape(Circle())
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Button {
+                                profileNameDraft = profileName
+                                showEditProfileName = true
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(profileName)
+                                        .font(.system(.headline, design: .rounded, weight: .bold))
+                                        .foregroundStyle(.primary)
+                                    Image(systemName: "pencil")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+
                             Text(shortAddress(viewModel.friendlyAddress))
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
                         }
+
                         Spacer()
-                        Image(systemName: copiedAddress ? "checkmark.circle.fill" : "doc.on.doc")
-                            .foregroundStyle(copiedAddress ? .green : .secondary)
+
+                        Button {
+                            UIPasteboard.general.string = viewModel.friendlyAddress
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                copiedAddress = true
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                copiedAddress = false
+                            }
+                        } label: {
+                            Image(systemName: copiedAddress ? "checkmark.circle.fill" : "doc.on.doc")
+                                .foregroundStyle(copiedAddress ? .green : .secondary)
+                        }
+                        .buttonStyle(.plain)
                     }
                     .padding(.vertical, 4)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        UIPasteboard.general.string = viewModel.friendlyAddress
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                            copiedAddress = true
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                            copiedAddress = false
-                        }
-                    }
                 }
                 .listRowBackground(rowBg)
 
@@ -914,23 +998,28 @@ struct DashboardView: View {
                 Text(item.name)
                     .font(.system(.body, design: .rounded, weight: .semibold))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .layoutPriority(1)
 
                 HStack(spacing: 6) {
                     if item.rate.usdPrice > 0 {
                         Text(item.rate.usdPrice < 0.01 ? String(format: "$%.5f", item.rate.usdPrice) : String(format: "$%.3f", item.rate.usdPrice))
-                            .font(.system(.caption, design: .rounded))
+                            .font(.system(.caption, design: .rounded).monospacedDigit())
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     } else {
                         Text(item.symbol)
                             .font(.system(.caption, design: .rounded))
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
 
                     if let diff = item.rate.diff24h, !diff.isEmpty {
                         let isPositive = diff.hasPrefix("+")
                         Text(diff)
-                            .font(.system(.caption2, design: .rounded, weight: .bold))
+                            .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
                             .foregroundStyle(isPositive ? .green : .red)
+                            .lineLimit(1)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background((isPositive ? Color.green : Color.red).opacity(0.12))
@@ -939,16 +1028,18 @@ struct DashboardView: View {
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             VStack(alignment: .trailing, spacing: 3) {
                 Text("\(String(format: "%.\(item.decimals)f", item.amount)) \(item.symbol)")
                     .font(.system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
                 if item.rate.usdPrice > 0 {
                     Text(String(format: "$%.2f", item.amount * item.rate.usdPrice))
                         .font(.system(.caption, design: .rounded).monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
 
@@ -1039,6 +1130,24 @@ struct DashboardView: View {
             return String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0)
         default:
             return String(format: "%.2f GRAM", viewModel.overview?.gramBalance ?? 0)
+        }
+    }
+
+    private func avatarFileURL() -> URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("profile_avatar.jpg")
+    }
+
+    private func saveAvatarToDisk(_ image: UIImage) {
+        if let data = image.jpegData(compressionQuality: 0.85) {
+            try? data.write(to: avatarFileURL(), options: .atomic)
+        }
+    }
+
+    private func loadAvatarFromDisk() {
+        if let data = try? Data(contentsOf: avatarFileURL()),
+           let img = UIImage(data: data) {
+            avatarImage = img
         }
     }
 
