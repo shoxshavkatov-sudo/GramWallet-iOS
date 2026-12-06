@@ -217,7 +217,7 @@ private struct AppIconPressStyle: ButtonStyle {
 
 // MARK: - Rock-solid In-App dApp WebView with TON Connect JS Bridge
 
-private struct JSConnectRequest: Identifiable {
+private struct JSConnectRequest: Identifiable, Sendable {
     let id: String // reqId
     let dAppName: String
     let dAppURL: String
@@ -225,7 +225,7 @@ private struct JSConnectRequest: Identifiable {
     let tonProofPayload: String?
 }
 
-private struct JSTxRequest: Identifiable {
+private struct JSTxRequest: Identifiable, Sendable {
     let id: String // reqId
     let dAppName: String
     let validUntil: UInt32
@@ -872,8 +872,9 @@ private struct TONWebView: UIViewRepresentable {
 
         func observeProgress(of webView: WKWebView) {
             progressObservation = webView.observe(\.estimatedProgress, options: [.new]) { [weak self] view, _ in
-                DispatchQueue.main.async {
-                    self?.parent.onProgressChange(view.estimatedProgress)
+                Task { @MainActor [weak self, weak view] in
+                    guard let self, let view else { return }
+                    self.parent.onProgressChange(view.estimatedProgress)
                 }
             }
         }

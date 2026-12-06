@@ -12,7 +12,7 @@ struct TonConnectSession: Codable, Identifiable, Equatable {
     let createdAt: Date
 }
 
-struct TonConnectDAppTxMessage: Identifiable {
+struct TonConnectDAppTxMessage: Identifiable, Sendable {
     let id = UUID()
     let address: String
     let amountNanotons: UInt64

@@ -333,7 +333,7 @@ public struct UnionTabView<Tab: Hashable, Content: View, TabItemContent: View>: 
             }
         }
         .frame(maxWidth: CGFloat(tabs.count) * 86)
-        .background(.ultraThinMaterial.opacity(0.45), in: Capsule())
+        .background(Capsule().fill(.ultraThinMaterial).opacity(0.6))
         .clipShape(Capsule())
         .allowsHitTesting(false)
         .padding(4)
