@@ -472,13 +472,13 @@ final class ChatService: ObservableObject {
         guard !peerAddr.isEmpty else { return }
 
         let peerAddrNorm = (try? TonAddress(string: peerAddr).toString(bounceable: false)) ?? peerAddr
-        let peerRaw = (try? TonAddress(string: peerAddr).rawForm) ?? ""
 
         for tx in transactions {
             guard let comment = tx.comment?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !comment.isEmpty else { continue }
             let cpNorm = (try? TonAddress(string: tx.counterparty).toString(bounceable: false)) ?? tx.counterparty
-            let matches = (cpNorm == peerAddrNorm) || (!peerRaw.isEmpty && tx.rawCounterparty == peerRaw)
+            let cpRawNorm = (try? TonAddress(string: tx.rawCounterparty).toString(bounceable: false)) ?? tx.rawCounterparty
+            let matches = (cpNorm == peerAddrNorm) || (cpRawNorm == peerAddrNorm)
             guard matches else { continue }
 
             let senderU = tx.isIncoming ? cleanPeer : cleanMe
