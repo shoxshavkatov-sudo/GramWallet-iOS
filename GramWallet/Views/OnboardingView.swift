@@ -21,7 +21,7 @@ struct OnboardingView: View {
                 Text("GLLIT WALLET")
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .foregroundStyle(.primary)
-                Text("Кошелёк в сети TON Mainnet\nWallet v4R2 · TON, GRAM, USDT, NOT")
+                Text("Кошелёк в сети TON Mainnet\nWallet W5 (v5r1) · TON, GRAM, USDT, NOT")
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)

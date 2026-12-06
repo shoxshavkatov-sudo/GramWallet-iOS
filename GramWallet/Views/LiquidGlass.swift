@@ -522,7 +522,7 @@ struct WalletRevealOverlay: View {
                                 .tracking(1.1)
                                 .foregroundStyle(.white.opacity(0.7))
                             Spacer()
-                            Text("TON v4R2")
+                            Text("TON W5")
                                 .font(.caption2.weight(.semibold).monospaced())
                                 .foregroundStyle(.white.opacity(0.6))
                         }

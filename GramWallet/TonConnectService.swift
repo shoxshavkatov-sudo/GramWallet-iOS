@@ -45,6 +45,13 @@ final class TonConnectService: ObservableObject {
         config.timeoutIntervalForResource = 3600
         return URLSession(configuration: config)
     }()
+    private lazy var bridgeSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 5
+        config.timeoutIntervalForResource = 8
+        config.waitsForConnectivity = false
+        return URLSession(configuration: config)
+    }()
 
     init() {
         loadSessions()
@@ -347,7 +354,7 @@ final class TonConnectService: ObservableObject {
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.httpBody = sealed.base64EncodedData()
-        let (_, response) = try await URLSession.shared.data(for: req)
+        let (_, response) = try await bridgeSession.data(for: req)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw NSError(domain: "com.gllit.tonconnect", code: -3)
         }

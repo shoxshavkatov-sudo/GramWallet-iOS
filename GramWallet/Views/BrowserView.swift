@@ -140,43 +140,6 @@ struct BrowserView: View {
                     .onAppear {
                         appsAppeared = true
                     }
-
-                    // Active TON Connect sessions
-                    if !viewModel.tonConnect.sessions.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("ПОДКЛЮЧЁННЫЕ DAPP")
-                                .font(.system(.footnote, design: .rounded, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 4)
-
-                            VStack(spacing: 8) {
-                                ForEach(viewModel.tonConnect.sessions) { session in
-                                    HStack(spacing: 12) {
-                                        Circle()
-                                            .fill(Color.green)
-                                            .frame(width: 8, height: 8)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(session.dAppName)
-                                                .font(.subheadline.weight(.semibold))
-                                            Text(session.dAppURL)
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
-                                        }
-                                        Spacer()
-                                        Button("Отключить") {
-                                            viewModel.tonConnect.disconnectSession(session)
-                                        }
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.red)
-                                    }
-                                    .padding(14)
-                                    .background(cardBg)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                }
-                            }
-                        }
-                    }
                 }
                 .padding(16)
             }
@@ -374,267 +337,53 @@ private struct DAppWebViewContainer: View {
         }
         // In-page JS Bridge Connect sheet (Fragment, Getgems, etc.)
         .sheet(item: $pendingJSConnect) { req in
-            NavigationStack {
-                VStack(spacing: 22) {
-                    Spacer()
-                    Image("gllit_symbol")
-                        .resizable()
-                        .renderingMode(.template)
-                        .scaledToFit()
-                        .foregroundStyle(.primary)
-                        .frame(width: 68, height: 68)
-
-                    VStack(spacing: 6) {
-                        Text("Подключить к \(req.dAppName)?")
-                            .font(.system(.title2, design: .rounded, weight: .bold))
-                            .multilineTextAlignment(.center)
-                        Text(req.dAppURL)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-
-                    VStack(spacing: 6) {
-                        Text("Кошелёк: \(viewModel.activeWalletName)")
-                            .font(.subheadline.weight(.semibold))
-                        Text(viewModel.friendlyAddress)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity)
-                    .background(rowBg)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .padding(.horizontal, 24)
-
-                    Spacer()
-
-                    Button {
-                        approveJSConnect(req)
-                    } label: {
-                        Text("Подключить кошелёк")
-                            .font(.system(.headline, design: .rounded))
-                            .foregroundStyle(colorScheme == .dark ? .black : .white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 54)
-                    }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                }
-                .background(screenBg.ignoresSafeArea())
-                .navigationTitle("TON Connect")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Отмена") {
-                            rejectJSConnect(req)
-                        }
-                    }
-                }
-            }
+            TonConnectApprovalSheet(
+                dAppName: req.dAppName,
+                dAppURL: req.dAppURL,
+                hasTonProof: req.tonProofPayload != nil,
+                walletName: viewModel.activeWalletName,
+                walletAddress: viewModel.friendlyAddress,
+                tonBalance: viewModel.overview?.tonBalance ?? 0,
+                onApprove: { approveJSConnect(req) },
+                onCancel: { rejectJSConnect(req) }
+            )
         }
         // In-page JS Bridge SendTransaction sheet
         .sheet(item: $pendingJSTx) { tx in
-            NavigationStack {
-                VStack(spacing: 18) {
-                    Image(systemName: "signature")
-                        .font(.system(size: 40, weight: .semibold))
-                        .foregroundStyle(.blue)
-                        .padding(.top, 24)
-
-                    Text("Подтвердить транзакцию")
-                        .font(.system(.title2, design: .rounded, weight: .bold))
-                    Text("Запрос от \(tx.dAppName)")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(tx.messages) { msg in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(String(format: "%.4f TON", Double(msg.amountNanotons) / 1_000_000_000.0))
-                                    .font(.headline.monospacedDigit())
-                                Text(msg.address)
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
-                            .background(rowBg)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                    }
-                    .padding(.horizontal, 20)
-
-                    if let jsErrorText {
-                        Text(jsErrorText)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .padding(.horizontal, 20)
-                    }
-
-                    Spacer()
-
-                    Button {
-                        approveJSTx(tx)
-                    } label: {
-                        HStack(spacing: 8) {
-                            if isExecutingJSTx {
-                                ProgressView()
-                                    .tint(colorScheme == .dark ? .black : .white)
-                            }
-                            Text(isExecutingJSTx ? "Отправка..." : "Подписать и отправить")
-                        }
-                        .font(.system(.headline, design: .rounded))
-                        .foregroundStyle(colorScheme == .dark ? .black : .white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                    }
-                    .disabled(isExecutingJSTx)
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                }
-                .background(screenBg.ignoresSafeArea())
-                .navigationTitle("dApp Запрос")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Отклонить") {
-                            rejectJSTx(tx)
-                        }
-                    }
-                }
-            }
+            TonConnectTxApprovalSheet(
+                dAppName: tx.dAppName,
+                messages: tx.messages,
+                isSending: isExecutingJSTx,
+                errorText: jsErrorText,
+                onApprove: { approveJSTx(tx) },
+                onReject: { rejectJSTx(tx) }
+            )
         }
         // Deep-link / Universal-link TON Connect & Transfer sheets when triggered inside Browser
         .sheet(item: $viewModel.pendingTonConnect) { req in
-            NavigationStack {
-                VStack(spacing: 22) {
-                    Spacer()
-                    Image("gllit_symbol")
-                        .resizable()
-                        .renderingMode(.template)
-                        .scaledToFit()
-                        .foregroundStyle(.primary)
-                        .frame(width: 68, height: 68)
-
-                    VStack(spacing: 6) {
-                        Text("Подключить к \(req.dAppName)?")
-                            .font(.system(.title2, design: .rounded, weight: .bold))
-                            .multilineTextAlignment(.center)
-                        Text(req.dAppURL)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-
-                    VStack(spacing: 6) {
-                        Text("Кошелёк: \(viewModel.activeWalletName)")
-                            .font(.subheadline.weight(.semibold))
-                        Text(viewModel.friendlyAddress)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity)
-                    .background(rowBg)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .padding(.horizontal, 24)
-
-                    Spacer()
-
-                    Button {
-                        viewModel.approveTonConnect(req)
-                    } label: {
-                        Text("Подключить кошелёк")
-                            .font(.system(.headline, design: .rounded))
-                            .foregroundStyle(colorScheme == .dark ? .black : .white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 54)
-                    }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                }
-                .background(screenBg.ignoresSafeArea())
-                .navigationTitle("TON Connect")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Отмена") { viewModel.pendingTonConnect = nil }
-                    }
-                }
-            }
+            TonConnectApprovalSheet(
+                dAppName: req.dAppName,
+                dAppURL: req.dAppURL,
+                hasTonProof: req.tonProofPayload != nil,
+                walletName: viewModel.activeWalletName,
+                walletAddress: viewModel.friendlyAddress,
+                tonBalance: viewModel.overview?.tonBalance ?? 0,
+                onApprove: { viewModel.approveTonConnect(req) },
+                onCancel: { viewModel.pendingTonConnect = nil }
+            )
         }
         .sheet(item: Binding(
             get: { viewModel.tonConnect.pendingDAppTx },
             set: { viewModel.tonConnect.pendingDAppTx = $0 }
         )) { dappTx in
-            NavigationStack {
-                VStack(spacing: 18) {
-                    Image(systemName: "signature")
-                        .font(.system(size: 40, weight: .semibold))
-                        .foregroundStyle(.blue)
-                        .padding(.top, 24)
-
-                    Text("Подтвердить транзакцию")
-                        .font(.system(.title2, design: .rounded, weight: .bold))
-                    Text("Запрос от \(dappTx.session.dAppName)")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(dappTx.messages) { msg in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(String(format: "%.4f TON", Double(msg.amountNanotons) / 1_000_000_000.0))
-                                    .font(.headline.monospacedDigit())
-                                Text(msg.address)
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
-                            .background(rowBg)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                    }
-                    .padding(.horizontal, 20)
-
-                    Spacer()
-
-                    Button {
-                        viewModel.approveDAppTransaction()
-                    } label: {
-                        Text("Подписать и отправить")
-                            .font(.system(.headline, design: .rounded))
-                            .foregroundStyle(colorScheme == .dark ? .black : .white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 54)
-                    }
-                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                }
-                .background(screenBg.ignoresSafeArea())
-                .navigationTitle("dApp Запрос")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Отклонить") { viewModel.rejectDAppTransaction() }
-                    }
-                }
-            }
+            TonConnectTxApprovalSheet(
+                dAppName: dappTx.session.dAppName,
+                messages: dappTx.messages,
+                isSending: viewModel.isSending,
+                errorText: viewModel.errorMessage,
+                onApprove: { viewModel.approveDAppTransaction() },
+                onReject: { viewModel.rejectDAppTransaction() }
+            )
         }
         .sheet(item: $viewModel.pendingTransfer) { req in
             SendView(

@@ -231,10 +231,12 @@ final class WalletViewModel: ObservableObject {
             )
             pendingTonConnect = req
 
-            // Fetch dApp manifest metadata if available
+            // Fetch dApp manifest metadata if available (fast 2.5s timeout)
             if let mURL = URL(string: manifestURL) {
                 Task {
-                    if let (data, _) = try? await URLSession.shared.data(from: mURL),
+                    var mReq = URLRequest(url: mURL)
+                    mReq.timeoutInterval = 2.5
+                    if let (data, _) = try? await URLSession.shared.data(for: mReq),
                        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                         req.dAppName = (json["name"] as? String) ?? req.dAppName
                         req.dAppURL = (json["url"] as? String) ?? req.dAppURL
