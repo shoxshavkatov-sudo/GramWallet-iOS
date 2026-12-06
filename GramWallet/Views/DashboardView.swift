@@ -640,81 +640,54 @@ struct DashboardView: View {
         NavigationStack {
             List {
                 Section {
-                    HStack(spacing: 14) {
-                        PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                            ZStack(alignment: .bottomTrailing) {
+                    NavigationLink {
+                        ProfileView(avatarImage: $avatarImage) { img in
+                            saveAvatarToDisk(img)
+                        }
+                    } label: {
+                        let aura = ProfileAuraColor(rawValue: UserDefaults.standard.string(forKey: "profileAura") ?? "Синий") ?? .blue
+                        let bio = UserDefaults.standard.string(forKey: "profileBio") ?? "@gllit_member"
+                        HStack(spacing: 14) {
+                            ZStack {
+                                Circle()
+                                    .strokeBorder(
+                                        LinearGradient(colors: aura.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                                        lineWidth: 2.2
+                                    )
+                                    .frame(width: 62, height: 62)
+
                                 if let avatarImage {
                                     Image(uiImage: avatarImage)
                                         .resizable()
                                         .scaledToFill()
-                                        .frame(width: 58, height: 58)
+                                        .frame(width: 54, height: 54)
                                         .clipShape(Circle())
                                 } else {
                                     Circle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [.blue, .indigo],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .frame(width: 58, height: 58)
+                                        .fill(LinearGradient(colors: aura.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .frame(width: 54, height: 54)
                                         .overlay(
                                             Text(String(profileName.prefix(1)).uppercased())
-                                                .font(.system(size: 24, weight: .bold, design: .rounded))
+                                                .font(.system(size: 22, weight: .bold, design: .rounded))
                                                 .foregroundStyle(.white)
                                         )
                                 }
+                            }
 
-                                Image(systemName: "camera.fill")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 20, height: 20)
-                                    .background(Color.black.opacity(0.75))
-                                    .clipShape(Circle())
-                                    .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(profileName)
+                                    .font(.system(.headline, design: .rounded, weight: .bold))
+                                    .foregroundStyle(.primary)
+                                Text("\(bio) · GLLIT ID")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(aura.colors[0])
+                                Text(shortAddress(viewModel.friendlyAddress))
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.secondary)
                             }
                         }
-                        .buttonStyle(.plain)
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Button {
-                                profileNameDraft = profileName
-                                showEditProfileName = true
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(profileName)
-                                        .font(.system(.headline, design: .rounded, weight: .bold))
-                                        .foregroundStyle(.primary)
-                                    Image(systemName: "pencil")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .buttonStyle(.plain)
-
-                            Text(shortAddress(viewModel.friendlyAddress))
-                                .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Spacer()
-
-                        Button {
-                            UIPasteboard.general.string = viewModel.friendlyAddress
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                copiedAddress = true
-                            }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                                copiedAddress = false
-                            }
-                        } label: {
-                            Image(systemName: copiedAddress ? "checkmark.circle.fill" : "doc.on.doc")
-                                .foregroundStyle(copiedAddress ? .green : .secondary)
-                        }
-                        .buttonStyle(.plain)
+                        .padding(.vertical, 4)
                     }
-                    .padding(.vertical, 4)
                 }
                 .listRowBackground(rowBg)
 

@@ -198,7 +198,7 @@ struct WalletCardTheme: Sendable {
     }
 }
 
-/// Crisp, high-contrast Metal / Matte wallet card.
+/// Crisp, high-contrast Metal / Matte wallet card with EMV chip, aurora rim & skin switcher.
 struct FlippingBlackWalletCard: View {
     let walletId: UUID
     let cardIndex: Int
@@ -211,10 +211,13 @@ struct FlippingBlackWalletCard: View {
     var onRename: (() -> Void)? = nil
 
     @State private var copied = false
+    @State private var rimPhase = false
+    @State private var skinOffset: Int = 0
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        let theme = WalletCardTheme.forWallet(id: walletId, index: cardIndex)
+        let savedOffset = UserDefaults.standard.integer(forKey: "cardSkin_\(walletId.uuidString)")
+        let theme = WalletCardTheme.forWallet(id: walletId, index: cardIndex + savedOffset + skinOffset)
 
         ZStack {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -225,19 +228,19 @@ struct FlippingBlackWalletCard: View {
                         endPoint: .bottomTrailing
                     )
                 )
-                // Crisp subtle diagonal brushed metal sheen
+                // Crisp diagonal brushed metal sheen
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .fill(
                             LinearGradient(
                                 stops: [
-                                    .init(color: Color.white.opacity(0.08), location: 0.0),
-                                    .init(color: Color.clear, location: 0.42),
-                                    .init(color: theme.highlightColor.opacity(0.10), location: 0.75),
+                                    .init(color: Color.white.opacity(0.09), location: 0.0),
+                                    .init(color: Color.clear, location: 0.40),
+                                    .init(color: theme.highlightColor.opacity(0.14), location: 0.72),
                                     .init(color: Color.clear, location: 1.0)
                                 ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
+                                startPoint: rimPhase ? .topLeading : .leading,
+                                endPoint: rimPhase ? .bottomTrailing : .trailing
                             )
                         )
                         .allowsHitTesting(false)
@@ -248,37 +251,53 @@ struct FlippingBlackWalletCard: View {
                         .resizable()
                         .renderingMode(.template)
                         .scaledToFit()
-                        .foregroundStyle(Color.white.opacity(0.045))
-                        .frame(width: 124, height: 124)
-                        .offset(x: 18, y: 18)
+                        .foregroundStyle(Color.white.opacity(0.05))
+                        .frame(width: 120, height: 120)
+                        .offset(x: 16, y: 16)
                         .allowsHitTesting(false)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                // Crisp specular metallic rim
+                // Animated Aurora Specular Rim
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .strokeBorder(
                             LinearGradient(
                                 colors: [
                                     theme.borderTint,
+                                    theme.highlightColor.opacity(0.35),
                                     Color.white.opacity(0.06)
                                 ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
+                                startPoint: rimPhase ? .topLeading : .bottomLeading,
+                                endPoint: rimPhase ? .bottomTrailing : .topTrailing
                             ),
-                            lineWidth: 1.0
+                            lineWidth: 1.1
                         )
                 )
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
+                    // Metallic EMV-style chip
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.45), Color.white.opacity(0.18)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 28, height: 20)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.4), lineWidth: 0.5)
+                        )
+
                     Button {
                         onRename?()
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             Text(walletName)
                                 .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color.white.opacity(0.88))
+                                .foregroundStyle(Color.white.opacity(0.90))
                                 .lineLimit(1)
                             if onRename != nil {
                                 Image(systemName: "pencil")
@@ -291,9 +310,29 @@ struct FlippingBlackWalletCard: View {
 
                     Spacer()
 
+                    // Tap to cycle card skin
+                    Button {
+                        if hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        let next = (savedOffset + skinOffset + 1) % 5
+                        UserDefaults.standard.set(next, forKey: "cardSkin_\(walletId.uuidString)")
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            skinOffset += 1
+                        }
+                    } label: {
+                        Image(systemName: "paintpalette.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.75))
+                            .padding(6)
+                            .background(Color.white.opacity(0.10))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+
                     Text(versionBadge)
                         .font(.caption2.weight(.bold).monospaced())
-                        .foregroundStyle(Color.white.opacity(0.85))
+                        .foregroundStyle(Color.white.opacity(0.88))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .background(Color.white.opacity(0.12))
@@ -363,6 +402,11 @@ struct FlippingBlackWalletCard: View {
             .padding(20)
         }
         .frame(height: 194)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 4.5).repeatForever(autoreverses: true)) {
+                rimPhase = true
+            }
+        }
     }
 }
 
