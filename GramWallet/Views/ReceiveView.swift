@@ -6,7 +6,6 @@ struct ReceiveView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var copied = false
-    @State private var appeared = false
     @State private var qrPop: CGFloat = 1.0
     @State private var scanlineOffset: CGFloat = -105
     @State private var sparkleTrigger = 0
@@ -114,8 +113,6 @@ struct ReceiveView: View {
                             RoundedRectangle(cornerRadius: 28, style: .continuous)
                                 .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.72), lineWidth: 0.8)
                         )
-                        .scaleEffect(appeared ? 1.0 : 0.94)
-                        .opacity(appeared ? 1.0 : 0.0)
 
                         Text("Отправляйте только TON и токены (GRAM, USDT, NOT) в сети TON Mainnet на этот адрес.")
                             .font(.caption)
@@ -158,8 +155,6 @@ struct ReceiveView: View {
                             }
                             .buttonStyle(TrueGlassCapsuleButtonStyle())
                         }
-                        .offset(y: appeared ? 0 : 14)
-                        .opacity(appeared ? 1.0 : 0.0)
                     }
                     .padding(20)
                 }
@@ -172,9 +167,6 @@ struct ReceiveView: View {
                 }
             }
             .onAppear {
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.80)) {
-                    appeared = true
-                }
                 withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
                     scanlineOffset = 105
                 }

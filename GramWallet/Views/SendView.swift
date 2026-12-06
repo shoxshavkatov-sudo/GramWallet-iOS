@@ -68,8 +68,11 @@ struct SendView: View {
                             }
                         }
                         .padding(18)
-                        .background(cardBg)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
+                        )
 
                         // Recipient Card
                         VStack(alignment: .leading, spacing: 10) {
@@ -106,12 +109,15 @@ struct SendView: View {
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
                                 }
-                                .buttonStyle(LiquidGlassPillButtonStyle(prominent: false))
+                                .buttonStyle(TrueGlassCapsuleButtonStyle(tint: justPasted ? .green : .clear))
                             }
                         }
                         .padding(18)
-                        .background(cardBg)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
+                        )
 
                         // Comment Card
                         VStack(alignment: .leading, spacing: 10) {
@@ -124,8 +130,11 @@ struct SendView: View {
                                 .font(.subheadline)
                         }
                         .padding(18)
-                        .background(cardBg)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
+                        )
 
                         if let error = viewModel.errorMessage {
                             Text(error)

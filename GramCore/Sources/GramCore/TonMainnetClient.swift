@@ -245,39 +245,68 @@ public final class TonMainnetClient: Sendable {
     }
 
     public func fetchLiveRates() async throws -> (AssetRate, AssetRate, AssetRate, AssetRate) {
+        var ton = AssetRate()
+        var gram = AssetRate()
+        var usdt = AssetRate(usdPrice: 1.0)
+        var not = AssetRate()
+
+        // 1. Primary: CoinGecko (no TonAPI 1-req/s rate-limit collision)
+        if let cgURL = URL(string: "https://api.coingecko.com/api/v3/simple/price?ids=the-open-network,tether,notcoin&vs_currencies=usd&include_24hr_change=true"),
+           let (data, http) = try? await dataWithRetry(for: URLRequest(url: cgURL), retries: 0),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            func cgRate(_ key: String) -> AssetRate {
+                guard let entry = json[key] as? [String: Any],
+                      let price = (entry["usd"] as? NSNumber)?.doubleValue else {
+                    return AssetRate()
+                }
+                let chg = (entry["usd_24h_change"] as? NSNumber)?.doubleValue
+                let diffStr = chg.map { String(format: "%+.2f%%", $0) }
+                return AssetRate(usdPrice: price, diff24h: diffStr)
+            }
+            ton = cgRate("the-open-network")
+            let cgUsdt = cgRate("tether")
+            if cgUsdt.usdPrice > 0 { usdt = cgUsdt }
+            not = cgRate("notcoin")
+        }
+
+        if ton.usdPrice > 0 && not.usdPrice > 0 {
+            return (ton, gram, usdt, not)
+        }
+
+        // 2. Fallback: TonAPI v2 /rates
         var components = URLComponents(url: tonAPIBase.appendingPathComponent("rates"), resolvingAgainstBaseURL: false)!
         components.queryItems = [
             URLQueryItem(name: "tokens", value: "ton,\(Self.gramJettonMaster),\(Self.usdtJettonMaster),\(Self.notJettonMaster)"),
             URLQueryItem(name: "currencies", value: "usd")
         ]
         let req = URLRequest(url: components.url!)
-        let (data, http) = try await dataWithRetry(for: req)
-        guard (200...299).contains(http.statusCode),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let rates = json["rates"] as? [String: Any] else {
-            return (AssetRate(), AssetRate(), AssetRate(usdPrice: 1.0), AssetRate())
-        }
-
-        func parseRate(keys: [String]) -> AssetRate {
-            for key in keys {
-                if let entry = rates[key] as? [String: Any] {
-                    let price = ((entry["prices"] as? [String: Any])?["USD"] as? NSNumber)?.doubleValue ?? 0
-                    let diff = (entry["diff_24h"] as? [String: Any])?["USD"] as? String
-                    return AssetRate(usdPrice: price, diff24h: diff)
+        if let (data, http) = try? await dataWithRetry(for: req),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let rates = json["rates"] as? [String: Any] {
+            func parseRate(keys: [String]) -> AssetRate {
+                for key in keys {
+                    if let entry = rates[key] as? [String: Any] {
+                        let price = ((entry["prices"] as? [String: Any])?["USD"] as? NSNumber)?.doubleValue ?? 0
+                        let diff = (entry["diff_24h"] as? [String: Any])?["USD"] as? String
+                        return AssetRate(usdPrice: price, diff24h: diff)
+                    }
                 }
+                return AssetRate()
             }
-            return AssetRate()
+
+            if ton.usdPrice <= 0 { ton = parseRate(keys: ["TON", "ton", "GRAM"]) }
+            let gramRaw = (try? TonAddress(string: Self.gramJettonMaster).rawString) ?? ""
+            gram = parseRate(keys: [Self.gramJettonMaster, gramRaw])
+            let usdtRaw = (try? TonAddress(string: Self.usdtJettonMaster).rawString) ?? ""
+            let apiUsdt = parseRate(keys: [Self.usdtJettonMaster, usdtRaw])
+            if apiUsdt.usdPrice > 0 { usdt = apiUsdt }
+            let notRaw = (try? TonAddress(string: Self.notJettonMaster).rawString) ?? ""
+            if not.usdPrice <= 0 { not = parseRate(keys: [Self.notJettonMaster, notRaw]) }
         }
 
-        let ton = parseRate(keys: ["TON", "ton", "GRAM"])
-        let gramRaw = (try? TonAddress(string: Self.gramJettonMaster).rawString) ?? ""
-        let gram = parseRate(keys: [Self.gramJettonMaster, gramRaw])
-        let usdtRaw = (try? TonAddress(string: Self.usdtJettonMaster).rawString) ?? ""
-        let usdt = parseRate(keys: [Self.usdtJettonMaster, usdtRaw])
-        let notRaw = (try? TonAddress(string: Self.notJettonMaster).rawString) ?? ""
-        let not = parseRate(keys: [Self.notJettonMaster, notRaw])
-
-        return (ton, gram, usdt.usdPrice > 0 ? usdt : AssetRate(usdPrice: 1.0), not)
+        return (ton, gram, usdt, not)
     }
 
     public func sendBOC(_ bocData: Data) async throws {
@@ -320,18 +349,19 @@ public final class TonMainnetClient: Sendable {
     }
 
     private func fetchMasterchainSeqno() async throws -> Int? {
-        // 1. Primary: TonAPI v2 /blockchain/masterchain-head
-        let apiURL = tonAPIBase.appendingPathComponent("blockchain/masterchain-head")
-        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: apiURL), retries: 0),
+        // 1. Primary: Tonhub v4 /block/latest (fast, avoids TonAPI rate limit)
+        if let tonhubURL = URL(string: "https://mainnet-v4.tonhubapi.com/block/latest"),
+           let (data, http) = try? await dataWithRetry(for: URLRequest(url: tonhubURL), retries: 0),
            (200...299).contains(http.statusCode),
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let seqno = json["seqno"] as? Int {
+           let last = json["last"] as? [String: Any],
+           let seqno = last["seqno"] as? Int {
             return seqno
         }
 
         // 2. Fallback: TonCenter v2 /getMasterchainInfo
         let url = tonCenterBase.appendingPathComponent("getMasterchainInfo")
-        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: url)),
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: url), retries: 0),
            (200...299).contains(http.statusCode),
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let result = json["result"] as? [String: Any],
@@ -340,13 +370,12 @@ public final class TonMainnetClient: Sendable {
             return seqno
         }
 
-        // 3. Fallback: Tonhub v4 /block/latest
-        if let tonhubURL = URL(string: "https://mainnet-v4.tonhubapi.com/block/latest"),
-           let (data, http) = try? await dataWithRetry(for: URLRequest(url: tonhubURL), retries: 0),
+        // 3. Fallback: TonAPI v2 /blockchain/masterchain-head
+        let apiURL = tonAPIBase.appendingPathComponent("blockchain/masterchain-head")
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: apiURL), retries: 0),
            (200...299).contains(http.statusCode),
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let last = json["last"] as? [String: Any],
-           let seqno = last["seqno"] as? Int {
+           let seqno = json["seqno"] as? Int {
             return seqno
         }
         return nil

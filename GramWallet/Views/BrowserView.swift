@@ -63,32 +63,32 @@ struct BrowserView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    // Search / URL bar
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("Поиск или URL сайта", text: $urlInput)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .keyboardType(.URL)
-                            .submitLabel(.go)
-                            .onSubmit {
-                                openTypedURL()
-                            }
-                        if !urlInput.isEmpty {
-                            Button {
-                                openTypedURL()
-                            } label: {
-                                Image(systemName: "arrow.right.circle.fill")
-                                    .font(.title3)
-                                    .foregroundStyle(.primary)
+                    // Search / URL bar (iOS 26 Liquid Glass)
+                    searchBarGlassContainer {
+                        HStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(.secondary)
+                            TextField("Поиск или URL сайта", text: $urlInput)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .submitLabel(.go)
+                                .onSubmit {
+                                    openTypedURL()
+                                }
+                            if !urlInput.isEmpty {
+                                Button {
+                                    openTypedURL()
+                                } label: {
+                                    Image(systemName: "arrow.right.circle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(.primary)
+                                }
                             }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(cardBg)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                     // iPhone Home-Screen Style App Icons Grid with staggered spring entrance
                     LazyVGrid(columns: columns, spacing: 20) {
@@ -151,6 +151,30 @@ struct BrowserView: View {
                     .environmentObject(viewModel)
             }
         }
+    }
+
+    @ViewBuilder
+    private func searchBarGlassContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content()
+                .glassEffect(.clear.interactive(), in: .capsule)
+        } else {
+            content()
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.70), lineWidth: 0.75)
+                )
+        }
+        #else
+        content()
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.70), lineWidth: 0.75)
+            )
+        #endif
     }
 
     private func openTypedURL() {
