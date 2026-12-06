@@ -411,15 +411,7 @@ struct FlippingBlackWalletCard: View {
         .frame(height: 194)
         .shadow(color: .black.opacity(0.16), radius: 6, y: 3)
         .rotation3DEffect(.degrees(ambientGlow ? 1.8 : -1.8), axis: (x: 1, y: 0, z: 0), perspective: 0.72)
-        .rotation3DEffect(.degrees((ambientGlow ? 2.4 : -2.4) + spinAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.72)
-        .onTapGesture(count: 2) {
-            if hapticsEnabled {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            }
-            withAnimation(.spring(response: 0.65, dampingFraction: 0.74)) {
-                spinAngle += 360
-            }
-        }
+        .rotation3DEffect(.degrees(ambientGlow ? 2.4 : -2.4), axis: (x: 0, y: 1, z: 0), perspective: 0.72)
         .onAppear {
             withAnimation(.easeInOut(duration: 4.2).repeatForever(autoreverses: true)) {
                 ambientGlow = true

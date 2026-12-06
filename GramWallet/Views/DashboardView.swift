@@ -293,47 +293,54 @@ struct DashboardView: View {
                     }
                     .padding(.top, 4)
 
-                    // Swipeable Multi-Card Carousel (instant horizontal swipe, zero bottom box)
-                    VStack(spacing: 8) {
-                        TabView(selection: $cardPage) {
-                            ForEach(Array(viewModel.wallets.enumerated()), id: \.element.id) { idx, w in
-                                FlippingBlackWalletCard(
-                                    walletId: w.id,
-                                    cardIndex: idx,
-                                    walletName: w.name,
-                                    versionBadge: viewModel.walletVersion.shortBadge,
-                                    heroBalance: w.id == viewModel.activeWalletId ? formattedHeroBalance : "—",
-                                    address: w.id == viewModel.activeWalletId ? viewModel.friendlyAddress : "",
-                                    shortAddress: w.id == viewModel.activeWalletId ? shortAddress(viewModel.friendlyAddress) : "Свайпните для выбора",
-                                    hideBalance: $hideBalance,
-                                    onRename: {
-                                        renameTargetWallet = w
-                                        renameText = w.name
+                    // Native Paging Horizontal Card Carousel (zero lag, zero shadow clipping)
+                    VStack(spacing: 10) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 0) {
+                                ForEach(Array(viewModel.wallets.enumerated()), id: \.element.id) { idx, w in
+                                    FlippingBlackWalletCard(
+                                        walletId: w.id,
+                                        cardIndex: idx,
+                                        walletName: w.name,
+                                        versionBadge: viewModel.walletVersion.shortBadge,
+                                        heroBalance: w.id == viewModel.activeWalletId ? formattedHeroBalance : "—",
+                                        address: w.id == viewModel.activeWalletId ? viewModel.friendlyAddress : "",
+                                        shortAddress: w.id == viewModel.activeWalletId ? shortAddress(viewModel.friendlyAddress) : "Выбрать кошелёк",
+                                        hideBalance: $hideBalance,
+                                        onRename: {
+                                            renameTargetWallet = w
+                                            renameText = w.name
+                                        }
+                                    )
+                                    .padding(.horizontal, 16)
+                                    .containerRelativeFrame(.horizontal)
+                                    .id(idx)
+                                }
+
+                                AddWalletCarouselCard(
+                                    onCreate: {
+                                        if let words = viewModel.generatePendingMnemonic() {
+                                            newWalletWords = words
+                                            showAddSeedBackup = true
+                                        }
+                                    },
+                                    onImport: {
+                                        importSeedText = ""
+                                        showImportWallet = true
                                     }
                                 )
                                 .padding(.horizontal, 16)
-                                .padding(.vertical, 12)
-                                .tag(idx)
+                                .containerRelativeFrame(.horizontal)
+                                .id(viewModel.wallets.count)
                             }
-
-                            AddWalletCarouselCard(
-                                onCreate: {
-                                    if let words = viewModel.generatePendingMnemonic() {
-                                        newWalletWords = words
-                                        showAddSeedBackup = true
-                                    }
-                                },
-                                onImport: {
-                                    importSeedText = ""
-                                    showImportWallet = true
-                                }
-                            )
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .tag(viewModel.wallets.count)
+                            .scrollTargetLayout()
                         }
-                        .tabViewStyle(.page(indexDisplayMode: .never))
-                        .frame(height: 222)
+                        .scrollTargetBehavior(.paging)
+                        .scrollPosition(id: Binding(
+                            get: { Optional(cardPage) },
+                            set: { if let v = $0 { cardPage = v } }
+                        ))
+                        .frame(height: 210)
                         .padding(.horizontal, -16)
 
                         // Sleek minimal pill dots
@@ -407,35 +414,33 @@ struct DashboardView: View {
                         }
                         .padding(.horizontal, 4)
 
-                        VStack(spacing: 0) {
-                            ForEach(Array(assetItems.enumerated()), id: \.element.id) { idx, item in
-                                Button {
-                                    if hapticsEnabled {
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        assetsGlassContainer {
+                            VStack(spacing: 0) {
+                                ForEach(Array(assetItems.enumerated()), id: \.element.id) { idx, item in
+                                    Button {
+                                        if hapticsEnabled {
+                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        }
+                                        selectedAsset = item
+                                    } label: {
+                                        assetCardRow(item)
+                                            .offset(y: appeared ? 0 : 12)
+                                            .opacity(appeared ? 1 : 0)
+                                            .animation(
+                                                .spring(response: 0.42, dampingFraction: 0.78).delay(Double(idx) * 0.045),
+                                                value: appeared
+                                            )
                                     }
-                                    selectedAsset = item
-                                } label: {
-                                    assetCardRow(item)
-                                        .offset(y: appeared ? 0 : 12)
-                                        .opacity(appeared ? 1 : 0)
-                                        .animation(
-                                            .spring(response: 0.42, dampingFraction: 0.78).delay(Double(idx) * 0.045),
-                                            value: appeared
-                                        )
-                                }
-                                .buttonStyle(TelegramRowPressStyle())
+                                    .buttonStyle(TelegramRowPressStyle())
 
-                                if idx < assetItems.count - 1 {
-                                    Divider().padding(.leading, 68)
+                                    if idx < assetItems.count - 1 {
+                                        Divider()
+                                            .opacity(0.45)
+                                            .padding(.leading, 68)
+                                    }
                                 }
                             }
                         }
-                        .background(rowBg)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.04), lineWidth: 0.7)
-                        )
                     }
                     .offset(y: appeared ? 0 : 22)
                     .opacity(appeared ? 1 : 0)
@@ -953,27 +958,41 @@ struct DashboardView: View {
         }
     }
 
+    @ViewBuilder
+    private func assetsGlassContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content()
+                .glassEffect(.clear, in: .rect(cornerRadius: 26))
+        } else {
+            content()
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.75)
+                )
+        }
+        #else
+        content()
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.75)
+            )
+        #endif
+    }
+
     private var assetItems: [WalletAssetItem] {
         [
             WalletAssetItem(
                 id: "ton",
                 imageName: "ton_logo",
-                name: "Toncoin",
-                symbol: "TON",
+                name: "Gram",
+                symbol: "GRAM",
                 amount: viewModel.overview?.tonBalance ?? 0,
                 decimals: 4,
                 rate: viewModel.overview?.tonRate ?? AssetRate(),
                 contractAddress: nil
-            ),
-            WalletAssetItem(
-                id: "gram",
-                imageName: "gram_logo",
-                name: "Gram",
-                symbol: "GRAM",
-                amount: viewModel.overview?.gramBalance ?? 0,
-                decimals: 2,
-                rate: viewModel.overview?.gramRate ?? AssetRate(),
-                contractAddress: TonMainnetClient.gramJettonMaster
             ),
             WalletAssetItem(
                 id: "usdt",
@@ -1146,7 +1165,7 @@ struct DashboardView: View {
         case "USD":
             return String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0)
         default:
-            return String(format: "%.2f GRAM", viewModel.overview?.gramBalance ?? 0)
+            return String(format: "%.2f GRAM", viewModel.overview?.tonBalance ?? 0)
         }
     }
 
