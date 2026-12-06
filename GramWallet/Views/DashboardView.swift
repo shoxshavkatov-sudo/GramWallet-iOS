@@ -67,6 +67,9 @@ struct DashboardView: View {
     @State private var profileNameDraft = ""
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var avatarImage: UIImage?
+    @State private var historyFilter = 0 // 0 = Все, 1 = Входящие, 2 = Исходящие
+    @AppStorage("shakeToHideEnabled") private var shakeToHideEnabled = true
+    @AppStorage("alternateAppIcon") private var alternateAppIcon = "Classic"
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("appTheme") private var appThemeRaw: String = AppTheme.light.rawValue
 
@@ -222,6 +225,15 @@ struct DashboardView: View {
         }
         .onAppear {
             loadAvatarFromDisk()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .deviceDidShakeNotification)) { _ in
+            guard shakeToHideEnabled else { return }
+            if hapticsEnabled {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
+                hideBalance.toggle()
+            }
         }
         .onChange(of: selectedPhotoItem) { _, newItem in
             guard let newItem else { return }
@@ -444,6 +456,70 @@ struct DashboardView: View {
                     }
                     .offset(y: appeared ? 0 : 22)
                     .opacity(appeared ? 1 : 0)
+
+                    // NFT & .ton Domains Collection (only shown when present or loading)
+                    if !viewModel.nfts.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Коллекция NFT")
+                                    .font(.system(.footnote, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                                    .textCase(.uppercase)
+                                Spacer()
+                                Text("\(viewModel.nfts.count)")
+                                    .font(.caption.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 4)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(viewModel.nfts) { nft in
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            ZStack {
+                                                if let imgStr = nft.imageURL, let imgURL = URL(string: imgStr) {
+                                                    AsyncImage(url: imgURL) { phase in
+                                                        if let image = phase.image {
+                                                            image
+                                                                .resizable()
+                                                                .scaledToFill()
+                                                        } else {
+                                                            Color.primary.opacity(0.06)
+                                                        }
+                                                    }
+                                                } else {
+                                                    Image(systemName: nft.isDNS ? "at.circle.fill" : "sparkles")
+                                                        .font(.title2)
+                                                        .foregroundStyle(.blue)
+                                                }
+                                            }
+                                            .frame(width: 118, height: 118)
+                                            .background(Color.primary.opacity(0.05))
+                                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(nft.name)
+                                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                                    .lineLimit(1)
+                                                Text(nft.collectionName)
+                                                    .font(.system(size: 11, design: .rounded))
+                                                    .foregroundStyle(.secondary)
+                                                    .lineLimit(1)
+                                            }
+                                            .padding(.horizontal, 4)
+                                        }
+                                        .padding(8)
+                                        .frame(width: 134)
+                                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
@@ -469,7 +545,26 @@ struct DashboardView: View {
     private var historyTab: some View {
         NavigationStack {
             List {
-                let txs = viewModel.overview?.transactions ?? []
+                let allTxs = viewModel.overview?.transactions ?? []
+                let txs = allTxs.filter { tx in
+                    if historyFilter == 1 { return tx.isIncoming }
+                    if historyFilter == 2 { return !tx.isIncoming }
+                    return true
+                }
+
+                if !allTxs.isEmpty {
+                    Section {
+                        Picker("Фильтр", selection: $historyFilter) {
+                            Text("Все").tag(0)
+                            Text("Входящие").tag(1)
+                            Text("Исходящие").tag(2)
+                        }
+                        .pickerStyle(.segmented)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    }
+                }
+
                 if txs.isEmpty {
                     ContentUnavailableView(
                         "Транзакций пока нет",
@@ -683,6 +778,16 @@ struct DashboardView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+
+                    NavigationLink {
+                        AddressBookSettingsView()
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "person.2.fill", color: .orange)
+                            Text("Адресная книга")
+                                .foregroundStyle(.primary)
+                        }
+                    }
                 }
                 .listRowBackground(rowBg)
 
@@ -706,6 +811,40 @@ struct DashboardView: View {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "circle.lefthalf.filled", color: .indigo)
                             Text("Тема")
+                        }
+                    }
+
+                    Picker(selection: $alternateAppIcon) {
+                        Text("Классика").tag("Classic")
+                        Text("Тёмная").tag("DarkIcon")
+                        Text("Неон").tag("NeonIcon")
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "app.badge.fill", color: .pink)
+                            Text("Иконка приложения")
+                        }
+                    }
+                    .onChange(of: alternateAppIcon) { _, newIcon in
+                        let iconName: String? = (newIcon == "Classic") ? nil : newIcon
+                        if UIApplication.shared.supportsAlternateIcons {
+                            UIApplication.shared.setAlternateIconName(iconName)
+                        }
+                    }
+
+                    Toggle(isOn: $shakeToHideEnabled) {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "iphone.radiowaves.left.and.right", color: .cyan)
+                            Text("Встряхнуть для скрытия")
+                        }
+                    }
+
+                    Toggle(isOn: Binding(
+                        get: { lockManager.requireAuthForTransactions },
+                        set: { lockManager.setRequireAuthForTransactions($0) }
+                    )) {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "checkmark.shield.fill", color: .mint)
+                            Text("Face ID для транзакций")
                         }
                     }
 
@@ -1612,5 +1751,77 @@ private struct WalletVersionSettingsView: View {
         .background(screenBg.ignoresSafeArea())
         .navigationTitle("Версия контракта")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct AddressBookSettingsView: View {
+    @ObservedObject private var store = AddressBookStore.shared
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var showAdd = false
+    @State private var newName = ""
+    @State private var newAddress = ""
+
+    private var screenBg: Color {
+        colorScheme == .dark ? Color.black : Color(.systemGroupedBackground)
+    }
+
+    private var rowBg: Color {
+        colorScheme == .dark ? Color(white: 0.08) : Color.white
+    }
+
+    var body: some View {
+        List {
+            if store.contacts.isEmpty {
+                ContentUnavailableView(
+                    "Адресная книга пуста",
+                    systemImage: "person.crop.circle.badge.plus",
+                    description: Text("Добавьте частые адреса TON или домены .ton для быстрых переводов.")
+                )
+                .listRowBackground(Color.clear)
+            } else {
+                Section("Сохранённые контакты") {
+                    ForEach(store.contacts) { contact in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(contact.name)
+                                .font(.subheadline.weight(.semibold))
+                            Text(contact.address)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .onDelete { offsets in
+                        store.remove(at: offsets)
+                    }
+                }
+                .listRowBackground(rowBg)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(screenBg.ignoresSafeArea())
+        .navigationTitle("Адресная книга")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    newName = ""
+                    newAddress = ""
+                    showAdd = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+            }
+        }
+        .alert("Новый контакт", isPresented: $showAdd) {
+            TextField("Имя", text: $newName)
+            TextField("UQ... или name.ton", text: $newAddress)
+            Button("Сохранить") {
+                store.add(name: newName, address: newAddress)
+            }
+            Button("Отмена", role: .cancel) {}
+        }
     }
 }

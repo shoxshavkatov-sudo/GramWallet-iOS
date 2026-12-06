@@ -299,4 +299,33 @@ public struct TonWalletInstance: Sendable {
             return try v3r2!.createDAppTransferBOC(messages: messages, seqno: seqno, validUntil: validUntil)
         }
     }
+
+    /// Builds a standard TEP-74 Jetton transfer payload (op = 0x0f8a7ea5) as base64 BOC.
+    public static func buildJettonTransferPayloadBase64(
+        to destination: TonAddress,
+        responseDestination: TonAddress,
+        jettonAmountRaw: UInt64,
+        forwardTonNanotons: UInt64 = 1,
+        comment: String = ""
+    ) throws -> String {
+        let b = try CellBuilder()
+            .storeUInt(0x0f8a7ea5, bits: 32) // op::transfer
+            .storeUInt(0, bits: 64)          // query_id
+            .storeCoins(jettonAmountRaw)
+            .storeAddress(destination)
+            .storeAddress(responseDestination)
+            .storeBit(false)                 // custom_payload = null
+            .storeCoins(forwardTonNanotons)
+
+        if !comment.isEmpty {
+            let commentCell = try CellBuilder()
+                .storeUInt(0, bits: 32)
+                .storeBytes(Data(comment.utf8).prefix(120))
+                .endCell()
+            try b.storeBit(true).storeRef(commentCell)
+        } else {
+            try b.storeBit(false)
+        }
+        return b.endCell().toBOC(hasIdx: false, hasCRC32: true).base64EncodedString()
+    }
 }

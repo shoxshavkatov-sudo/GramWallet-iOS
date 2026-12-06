@@ -25,6 +25,7 @@ final class WalletViewModel: ObservableObject {
     @Published var walletVersion: WalletVersion = WalletVersion(rawValue: UserDefaults.standard.string(forKey: "walletVersion") ?? "w5") ?? .w5
     @Published var mnemonic: [String] = []
     @Published var overview: WalletOverview?
+    @Published var nfts: [TonNFTItem] = []
     @Published var isLoading = false
     @Published var isSending = false
     @Published var showWalletReveal = false
@@ -150,6 +151,13 @@ final class WalletViewModel: ObservableObject {
         errorMessage = nil
         do {
             self.overview = try await client.fetchOverview(for: wallet.address)
+            let addr = friendlyAddress
+            Task {
+                let fetchedNFTs = await client.fetchNFTs(address: addr)
+                await MainActor.run {
+                    self.nfts = fetchedNFTs
+                }
+            }
         } catch {
             if self.overview == nil {
                 self.errorMessage = error.localizedDescription
@@ -174,6 +182,69 @@ final class WalletViewModel: ObservableObject {
         }
     }
 
+    func resolveDomain(_ domain: String) async -> String? {
+        await client.resolveDomain(domain)
+    }
+
+    func sendAsset(symbol: String, to destinationText: String, amountText: String, comment: String) async -> Bool {
+        if symbol == "GRAM" || symbol == "TON" {
+            return await sendTON(to: destinationText, amountText: amountText, comment: comment)
+        }
+        guard let wallet else { return false }
+        isSending = true
+        errorMessage = nil
+        statusBanner = nil
+        defer { isSending = false }
+
+        do {
+            var resolvedDestText = destinationText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if resolvedDestText.lowercased().hasSuffix(".ton") || resolvedDestText.lowercased().hasSuffix(".t.me") {
+                guard let resolved = await client.resolveDomain(resolvedDestText) else {
+                    errorMessage = "Не удалось найти адрес для домена \(resolvedDestText)."
+                    return false
+                }
+                resolvedDestText = resolved
+            }
+
+            let dest = try TonAddress(string: resolvedDestText)
+            let normalizedAmount = amountText.replacingOccurrences(of: ",", with: ".")
+            guard let amount = Double(normalizedAmount), amount > 0 else {
+                errorMessage = "Введите корректную сумму \(symbol)."
+                return false
+            }
+
+            let master: String = (symbol == "USDT") ? TonMainnetClient.usdtJettonMaster : TonMainnetClient.notJettonMaster
+            let decimals: Int = (symbol == "USDT") ? 6 : 9
+            let rawAmount = UInt64((amount * pow(10.0, Double(decimals))).rounded())
+
+            guard let jettonWalletStr = await client.fetchJettonWalletAddress(owner: friendlyAddress, jettonMaster: master),
+                  let jettonWalletAddr = try? TonAddress(string: jettonWalletStr) else {
+                errorMessage = "У вас нет \(symbol)-кошелька для отправки."
+                return false
+            }
+
+            let payloadB64 = try TonWalletInstance.buildJettonTransferPayloadBase64(
+                to: dest,
+                responseDestination: wallet.address,
+                jettonAmountRaw: rawAmount,
+                forwardTonNanotons: 1,
+                comment: comment
+            )
+            let freshSeqno = (try? await client.fetchSeqno(address: friendlyAddress)) ?? overview?.seqno ?? 0
+            let boc = try wallet.createDAppTransferBOC(
+                messages: [(jettonWalletAddr, 50_000_000, true, payloadB64, nil)],
+                seqno: freshSeqno
+            )
+            try await client.sendBOC(boc)
+            statusBanner = "Токены \(symbol) отправлены в TON Mainnet!"
+            await refresh()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     func sendTON(to destinationText: String, amountText: String, comment: String) async -> Bool {
         guard let wallet else { return false }
         isSending = true
@@ -182,7 +253,15 @@ final class WalletViewModel: ObservableObject {
         defer { isSending = false }
 
         do {
-            let dest = try TonAddress(string: destinationText)
+            var resolvedDestText = destinationText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if resolvedDestText.lowercased().hasSuffix(".ton") || resolvedDestText.lowercased().hasSuffix(".t.me") {
+                guard let resolved = await client.resolveDomain(resolvedDestText) else {
+                    errorMessage = "Не удалось найти адрес для домена \(resolvedDestText)."
+                    return false
+                }
+                resolvedDestText = resolved
+            }
+            let dest = try TonAddress(string: resolvedDestText)
             let normalizedAmount = amountText.replacingOccurrences(of: ",", with: ".")
             guard let amount = Double(normalizedAmount), amount > 0 else {
                 errorMessage = "Введите корректную сумму TON."
@@ -195,7 +274,7 @@ final class WalletViewModel: ObservableObject {
                 amountNanotons: nanotons,
                 seqno: freshSeqno,
                 comment: comment,
-                bounce: destinationText.trimmingCharacters(in: .whitespaces).hasPrefix("EQ")
+                bounce: resolvedDestText.hasPrefix("EQ")
             )
             try await client.sendBOC(boc)
             statusBanner = "Транзакция отправлена в TON Mainnet!"

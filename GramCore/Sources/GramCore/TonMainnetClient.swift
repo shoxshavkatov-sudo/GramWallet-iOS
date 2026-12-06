@@ -674,4 +674,88 @@ public final class TonMainnetClient: Sendable {
         }
         return result
     }
+
+    // MARK: - NFTs, TON DNS (.ton), and Jetton Wallet Lookup
+
+    public func fetchNFTs(address: String) async -> [TonNFTItem] {
+        var comps = URLComponents(url: tonAPIBase.appendingPathComponent("accounts/\(address)/nfts"), resolvingAgainstBaseURL: false)!
+        comps.queryItems = [
+            URLQueryItem(name: "limit", value: "20"),
+            URLQueryItem(name: "indirect_ownership", value: "true")
+        ]
+        guard let url = comps.url,
+              let (data, http) = try? await dataWithRetry(for: URLRequest(url: url), retries: 0),
+              (200...299).contains(http.statusCode),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let items = json["nft_items"] as? [[String: Any]] else {
+            return []
+        }
+
+        return items.compactMap { item in
+            guard let addr = item["address"] as? String else { return nil }
+            let meta = item["metadata"] as? [String: Any]
+            let col = item["collection"] as? [String: Any]
+            let dns = item["dns"] as? String
+            let name = (dns?.isEmpty == false ? dns : (meta?["name"] as? String)) ?? "TON NFT"
+            let colName = (col?["name"] as? String) ?? (dns != nil ? "TON DNS" : "Коллекция")
+            var imageURL: String? = nil
+            if let previews = item["previews"] as? [[String: Any]],
+               let best = previews.last(where: { ($0["resolution"] as? String) == "500x500" }) ?? previews.last {
+                imageURL = best["url"] as? String
+            } else {
+                imageURL = meta?["image"] as? String
+            }
+            return TonNFTItem(
+                id: addr,
+                address: addr,
+                name: name,
+                collectionName: colName,
+                imageURL: imageURL,
+                isDNS: dns != nil || name.hasSuffix(".ton") || name.hasSuffix(".t.me")
+            )
+        }
+    }
+
+    public func resolveDomain(_ domain: String) async -> String? {
+        let clean = domain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard clean.hasSuffix(".ton") || clean.hasSuffix(".t.me") else { return nil }
+        let url = tonAPIBase.appendingPathComponent("dns/\(clean)/resolve")
+        guard let (data, http) = try? await dataWithRetry(for: URLRequest(url: url), retries: 0),
+              (200...299).contains(http.statusCode),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let wallet = json["wallet"] as? [String: Any],
+              let addr = wallet["address"] as? String else {
+            return nil
+        }
+        return addr
+    }
+
+    public func fetchJettonWalletAddress(owner: String, jettonMaster: String) async -> String? {
+        let url = tonAPIBase.appendingPathComponent("accounts/\(owner)/jettons")
+        let masterRaw = try? TonAddress(string: jettonMaster).rawString
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: url), retries: 0),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let balances = json["balances"] as? [[String: Any]] {
+            for item in balances {
+                if let jetton = item["jetton"] as? [String: Any],
+                   let mAddr = jetton["address"] as? String,
+                   (mAddr == jettonMaster || mAddr == masterRaw),
+                   let wa = item["wallet_address"] as? [String: Any],
+                   let jwAddr = wa["address"] as? String {
+                    return jwAddr
+                }
+            }
+        }
+        return nil
+    }
+}
+
+public struct TonNFTItem: Identifiable, Sendable {
+    public let id: String
+    public let address: String
+    public let name: String
+    public let collectionName: String
+    public let imageURL: String?
+    public let isDNS: Bool
 }

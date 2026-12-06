@@ -23,7 +23,33 @@
 	<key>CFBundleVersion</key>
 	<string>2</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Используется для защиты доступа к вашему кошельку GLLIT WALLET.</string>
+	<string>Используется для защиты доступа и подтверждения транзакций в GLLIT WALLET.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Используется для сканирования QR-кодов адресов и TON Connect.</string>
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundleAlternateIcons</key>
+		<dict>
+			<key>DarkIcon</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>DarkIcon</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>NeonIcon</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>NeonIcon</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+		</dict>
+	</dict>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

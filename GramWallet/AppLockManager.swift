@@ -9,6 +9,7 @@ final class AppLockManager: ObservableObject {
     @Published var isUnlocked = true
     @Published var pinEnabled: Bool
     @Published var faceIDEnabled: Bool
+    @Published var requireAuthForTransactions: Bool
     @Published var failedAttempts: Int = 0
     @Published var lockoutUntil: Date?
 
@@ -22,6 +23,7 @@ final class AppLockManager: ObservableObject {
         let hasPin = Self.readPinHashRecord() != nil
         self.pinEnabled = hasPin
         self.faceIDEnabled = UserDefaults.standard.bool(forKey: "faceIDEnabled") && hasPin
+        self.requireAuthForTransactions = UserDefaults.standard.bool(forKey: "requireAuthForTransactions")
         self.isUnlocked = !hasPin
     }
 
@@ -53,6 +55,25 @@ final class AppLockManager: ObservableObject {
     func setFaceID(_ enabled: Bool) {
         faceIDEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: "faceIDEnabled")
+    }
+
+    func setRequireAuthForTransactions(_ enabled: Bool) {
+        requireAuthForTransactions = enabled
+        UserDefaults.standard.set(enabled, forKey: "requireAuthForTransactions")
+    }
+
+    func authenticateTransaction(reason: String = "Подтвердите транзакцию") async -> Bool {
+        guard requireAuthForTransactions else { return true }
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            return true
+        }
+        do {
+            return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        } catch {
+            return false
+        }
     }
 
     func verifyPin(_ pin: String) -> Bool {
