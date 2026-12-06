@@ -195,7 +195,7 @@ private struct JSTxRequest: Identifiable, Sendable {
     let messages: [TonConnectDAppTxMessage]
 }
 
-private struct DAppWebViewContainer: View {
+struct DAppWebViewContainer: View {
     let initialURL: URL
     @EnvironmentObject var viewModel: WalletViewModel
     @Environment(\.dismiss) private var dismiss

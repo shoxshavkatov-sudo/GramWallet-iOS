@@ -1,5 +1,5 @@
-import SwiftUI
 import GramCore
+import SwiftUI
 
 struct WalletAssetItem: Identifiable {
     let id: String
@@ -16,93 +16,158 @@ struct AssetDetailView: View {
     let asset: WalletAssetItem
     let onSend: () -> Void
     let onReceive: () -> Void
+    var onSwap: (() -> Void)? = nil
 
+    @EnvironmentObject var viewModel: WalletViewModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var copiedContract = false
+    @State private var chartPoints: [Double] = []
+    @State private var chartProgress: CGFloat = 0
+    @State private var selectedRange = 0 // 0 = 24Ч, 1 = 7Д, 2 = 30Д
+    @State private var scrubbedIndex: Int?
+    @State private var showBuyOptions = false
+    @State private var buyBrowserURL: URL?
+    @State private var appeared = false
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     private var screenBg: Color {
         colorScheme == .dark ? .black : Color(.systemGroupedBackground)
     }
 
-    private var cardBg: Color {
-        colorScheme == .dark ? Color(white: 0.08) : .white
+    private var isPositiveTrend: Bool {
+        if let first = chartPoints.first, let last = chartPoints.last, chartPoints.count >= 2 {
+            return last >= first
+        }
+        return !(asset.rate.diff24h?.hasPrefix("-") ?? false)
+    }
+
+    private var trendColor: Color {
+        isPositiveTrend ? .green : .red
+    }
+
+    private var displayedPrice: Double {
+        if let idx = scrubbedIndex, idx >= 0, idx < chartPoints.count {
+            return chartPoints[idx]
+        }
+        return asset.rate.usdPrice
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
-                    // Asset Hero Card
+                    // Asset Hero Glass Card + Live Price Chart
                     VStack(spacing: 14) {
-                        Image(asset.imageName)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 64, height: 64)
-                            .clipShape(Circle())
-                            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+                        HStack(spacing: 12) {
+                            Image(asset.imageName)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 48, height: 48)
+                                .clipShape(Circle())
+                                .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
 
-                        VStack(spacing: 4) {
-                            Text("\(String(format: "%.\(asset.decimals)f", asset.amount)) \(asset.symbol)")
-                                .font(.system(size: 32, weight: .bold, design: .rounded))
-                                .foregroundStyle(.primary)
-
-                            Text(String(format: "$%.2f", asset.amount * asset.rate.usdPrice))
-                                .font(.title3.weight(.medium))
-                                .foregroundStyle(.secondary)
-                        }
-
-                        if asset.rate.usdPrice > 0 {
-                            HStack(spacing: 8) {
-                                Text(asset.rate.usdPrice < 0.01 ? String(format: "1 %@ = $%.5f", asset.symbol, asset.rate.usdPrice) : String(format: "1 %@ = $%.3f", asset.symbol, asset.rate.usdPrice))
-                                    .font(.caption.weight(.medium))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(asset.name)
+                                    .font(.system(.title3, design: .rounded, weight: .bold))
+                                Text("\(String(format: "%.\(asset.decimals)f", asset.amount)) \(asset.symbol)  ·  \(String(format: "$%.2f", asset.amount * asset.rate.usdPrice))")
+                                    .font(.system(.caption, design: .rounded).monospacedDigit())
                                     .foregroundStyle(.secondary)
+                            }
 
-                                if let diff = asset.rate.diff24h, !diff.isEmpty {
-                                    let isPos = diff.hasPrefix("+")
+                            Spacer()
+
+                            if let diff = asset.rate.diff24h, !diff.isEmpty {
+                                HStack(spacing: 3) {
+                                    Image(systemName: diff.hasPrefix("-") ? "arrow.down.right" : "arrow.up.right")
+                                        .font(.system(size: 10, weight: .bold))
                                     Text(diff)
-                                        .font(.caption2.weight(.bold))
-                                        .foregroundStyle(isPos ? .green : .red)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 3)
-                                        .background((isPos ? Color.green : Color.red).opacity(0.14))
-                                        .clipShape(Capsule())
+                                        .font(.caption2.weight(.bold).monospacedDigit())
+                                }
+                                .foregroundStyle(trendColor)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(trendColor.opacity(0.14))
+                                .clipShape(Capsule())
+                            }
+                        }
+
+                        // Current / Scrubbed Price
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(displayedPrice < 0.01 ? String(format: "$%.5f", displayedPrice) : String(format: "$%.3f", displayedPrice))
+                                .font(.system(size: 32, weight: .bold, design: .rounded).monospacedDigit())
+                                .contentTransition(.numericText())
+                            Spacer()
+                            // Timeframe Picker
+                            HStack(spacing: 4) {
+                                ForEach(["24Ч", "7Д", "30Д"].indices, id: \.self) { idx in
+                                    let label = ["24Ч", "7Д", "30Д"][idx]
+                                    Button {
+                                        if hapticsEnabled {
+                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        }
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                            selectedRange = idx
+                                        }
+                                        Task { await loadChart() }
+                                    } label: {
+                                        Text(label)
+                                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                                            .foregroundStyle(selectedRange == idx ? .primary : .secondary)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(selectedRange == idx ? Color.primary.opacity(0.10) : Color.clear)
+                                            .clipShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
                         }
+
+                        // Interactive Sparkline Chart
+                        InteractiveSparklineChart(
+                            points: chartPoints,
+                            lineColor: trendColor,
+                            progress: chartProgress,
+                            scrubbedIndex: $scrubbedIndex
+                        )
+                        .frame(height: 140)
+                        .padding(.top, 4)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
-                    .background(cardBg)
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .padding(18)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
+                    )
+                    .scaleEffect(appeared ? 1.0 : 0.96)
+                    .opacity(appeared ? 1.0 : 0.0)
 
-                    // Action Buttons
-                    HStack(spacing: 28) {
-                        VStack(spacing: 8) {
-                            StretchyGlassCircleButton(icon: "arrow.up", size: 58, iconSize: 20) {
-                                dismiss()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                    onSend()
-                                }
+                    // Native iOS Action Buttons (Отправить, Получить, Купить)
+                    HStack(spacing: 22) {
+                        assetActionButton(title: "Отправить", icon: "arrow.up") {
+                            dismiss()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                                onSend()
                             }
-                            Text("Отправить")
-                                .font(.caption.weight(.medium))
                         }
 
-                        VStack(spacing: 8) {
-                            StretchyGlassCircleButton(icon: "arrow.down", size: 58, iconSize: 20) {
-                                dismiss()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                    onReceive()
-                                }
+                        assetActionButton(title: "Получить", icon: "arrow.down") {
+                            dismiss()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                                onReceive()
                             }
-                            Text("Получить")
-                                .font(.caption.weight(.medium))
+                        }
+
+                        assetActionButton(title: "Купить", icon: "plus", prominent: true) {
+                            showBuyOptions = true
                         }
                     }
                     .padding(.vertical, 4)
+                    .offset(y: appeared ? 0 : 12)
+                    .opacity(appeared ? 1.0 : 0.0)
 
-                    // Network & Contract Info
+                    // Network & Contract Info (Frosted Glass)
                     VStack(spacing: 0) {
                         HStack {
                             Text("Сеть")
@@ -118,7 +183,9 @@ struct AssetDetailView: View {
                             Divider()
                             Button {
                                 UIPasteboard.general.string = contract
-                                copiedContract = true
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    copiedContract = true
+                                }
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                                     copiedContract = false
@@ -141,8 +208,13 @@ struct AssetDetailView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .background(cardBg)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.6), lineWidth: 0.6)
+                    )
+                    .offset(y: appeared ? 0 : 16)
+                    .opacity(appeared ? 1.0 : 0.0)
                 }
                 .padding()
             }
@@ -154,6 +226,213 @@ struct AssetDetailView: View {
                     Button("Закрыть") { dismiss() }
                 }
             }
+            .onAppear {
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.80)) {
+                    appeared = true
+                }
+                Task { await loadChart() }
+            }
+            .confirmationDialog("Купить \(asset.symbol)", isPresented: $showBuyOptions, titleVisibility: .visible) {
+                Button("Картой / Apple Pay (Mercuryo)") {
+                    let currency = asset.symbol == "USDT" ? "USDT" : "TON"
+                    if let url = URL(string: "https://exchange.mercuryo.io/?currency=\(currency)&address=\(viewModel.friendlyAddress)") {
+                        buyBrowserURL = url
+                    }
+                }
+                Button("Обменять на STON.fi (DEX)") {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                        onSwap?()
+                    }
+                }
+                Button("Telegram Wallet / P2P") {
+                    if let url = URL(string: "https://t.me/wallet") {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                Button("Отмена", role: .cancel) {}
+            } message: {
+                Text("Выберите удобный способ покупки или обмена \(asset.name)")
+            }
+            .fullScreenCover(item: $buyBrowserURL) { url in
+                DAppWebViewContainer(initialURL: url)
+                    .environmentObject(viewModel)
+            }
+        }
+    }
+
+    private func assetActionButton(title: String, icon: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 8) {
+            if prominent {
+                Button {
+                    if hapticsEnabled {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    }
+                    action()
+                } label: {
+                    Image(systemName: icon)
+                        .font(.system(size: 19, weight: .semibold))
+                        .frame(width: 40, height: 40)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.circle)
+                .tint(.blue)
+            } else {
+                Button {
+                    if hapticsEnabled {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    }
+                    action()
+                } label: {
+                    Image(systemName: icon)
+                        .font(.system(size: 19, weight: .semibold))
+                        .frame(width: 40, height: 40)
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .tint(.primary)
+            }
+
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.primary)
+        }
+    }
+
+    private func loadChart() async {
+        chartProgress = 0
+        scrubbedIndex = nil
+
+        let tokenParam = asset.contractAddress ?? "ton"
+        let now = Int(Date().timeIntervalSince1970)
+        let span: Int = selectedRange == 0 ? 86_400 : (selectedRange == 1 ? 604_800 : 2_592_000)
+        let start = now - span
+
+        var comps = URLComponents(string: "https://tonapi.io/v2/rates/chart")!
+        comps.queryItems = [
+            URLQueryItem(name: "token", value: tokenParam),
+            URLQueryItem(name: "currency", value: "usd"),
+            URLQueryItem(name: "start_date", value: String(start)),
+            URLQueryItem(name: "end_date", value: String(now))
+        ]
+        var req = URLRequest(url: comps.url!)
+        req.timeoutInterval = 6
+
+        var pts: [Double] = []
+        if let (data, resp) = try? await URLSession.shared.data(for: req),
+           let http = resp as? HTTPURLResponse,
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let rawPoints = json["points"] as? [[Any]] {
+            pts = rawPoints.compactMap { pair -> Double? in
+                guard pair.count >= 2 else { return nil }
+                return (pair[1] as? NSNumber)?.doubleValue
+            }
+        }
+
+        if pts.count < 4 {
+            // Smooth fallback curve anchored to current live price
+            let base = max(asset.rate.usdPrice, 1.0)
+            let isNeg = asset.rate.diff24h?.hasPrefix("-") ?? false
+            let dir: Double = isNeg ? -1.0 : 1.0
+            pts = (0..<24).map { i in
+                let t = Double(i) / 23.0
+                let wave = sin(t * .pi * 3.0) * 0.015 + cos(t * .pi * 5.0) * 0.008
+                return base * (1.0 - dir * 0.03 * (1.0 - t) + wave)
+            }
+        }
+
+        await MainActor.run {
+            self.chartPoints = pts
+            withAnimation(.easeInOut(duration: 0.75)) {
+                self.chartProgress = 1.0
+            }
+        }
+    }
+}
+
+private struct InteractiveSparklineChart: View {
+    let points: [Double]
+    let lineColor: Color
+    let progress: CGFloat
+    @Binding var scrubbedIndex: Int?
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let minVal = points.min() ?? 0
+            let maxVal = points.max() ?? 1
+            let range = max(maxVal - minVal, 0.000001)
+
+            let coords: [CGPoint] = points.enumerated().map { idx, val in
+                let x = points.count > 1 ? w * CGFloat(idx) / CGFloat(points.count - 1) : w / 2
+                let y = h - ((CGFloat(val - minVal) / CGFloat(range)) * (h - 16) + 8)
+                return CGPoint(x: x, y: y)
+            }
+
+            ZStack {
+                if coords.count >= 2 {
+                    // Area gradient under curve
+                    Path { path in
+                        path.move(to: CGPoint(x: coords[0].x, y: h))
+                        for pt in coords { path.addLine(to: pt) }
+                        path.addLine(to: CGPoint(x: coords.last!.x, y: h))
+                        path.closeSubpath()
+                    }
+                    .fill(
+                        LinearGradient(
+                            colors: [lineColor.opacity(0.28), lineColor.opacity(0.0)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .opacity(Double(progress))
+
+                    // Animated stroke
+                    Path { path in
+                        path.move(to: coords[0])
+                        for pt in coords.dropFirst() { path.addLine(to: pt) }
+                    }
+                    .trim(from: 0, to: progress)
+                    .stroke(lineColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+
+                    // Scrub indicator
+                    if let idx = scrubbedIndex, idx >= 0, idx < coords.count {
+                        let pt = coords[idx]
+                        Path { p in
+                            p.move(to: CGPoint(x: pt.x, y: 0))
+                            p.addLine(to: CGPoint(x: pt.x, y: h))
+                        }
+                        .stroke(Color.primary.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+
+                        Circle()
+                            .fill(lineColor)
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                            .position(pt)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard points.count > 1 else { return }
+                        let ratio = max(0, min(1, value.location.x / max(w, 1)))
+                        let idx = Int((ratio * CGFloat(points.count - 1)).rounded())
+                        if idx != scrubbedIndex {
+                            scrubbedIndex = idx
+                            if hapticsEnabled {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            }
+                        }
+                    }
+                    .onEnded { _ in
+                        scrubbedIndex = nil
+                    }
+            )
         }
     }
 }

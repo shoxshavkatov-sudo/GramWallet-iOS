@@ -120,7 +120,7 @@ struct DashboardView: View {
             ReceiveView()
         }
         .sheet(isPresented: $showSwap) {
-            SwapComingSoonView()
+            SwapView()
         }
         .sheet(isPresented: $showSeed) {
             SeedPhraseView()
@@ -155,7 +155,8 @@ struct DashboardView: View {
             AssetDetailView(
                 asset: asset,
                 onSend: { showSend = true },
-                onReceive: { showReceive = true }
+                onReceive: { showReceive = true },
+                onSwap: { showSwap = true }
             )
         }
         .sheet(item: Binding(
@@ -394,7 +395,7 @@ struct DashboardView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
 
-                    // Real TON Assets (unified sleek card with halo logos & animations)
+                    // Real TON Assets (unified sleek card with halo logos & Telegram-style fluid animations)
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Активы")
@@ -402,20 +403,6 @@ struct DashboardView: View {
                                 .foregroundStyle(.secondary)
                                 .textCase(.uppercase)
                             Spacer()
-                            HStack(spacing: 5) {
-                                Circle()
-                                    .fill(Color.green)
-                                    .frame(width: 6, height: 6)
-                                    .scaleEffect(livePulse ? 1.35 : 0.9)
-                                    .opacity(livePulse ? 0.6 : 1.0)
-                                Text(viewModel.overview?.masterchainSeqno.map { "LIVE · #\($0)" } ?? "LIVE")
-                                    .font(.system(.caption2, design: .rounded, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Color.primary.opacity(0.05))
-                            .clipShape(Capsule())
                         }
                         .padding(.horizontal, 4)
 
@@ -428,8 +415,14 @@ struct DashboardView: View {
                                     selectedAsset = item
                                 } label: {
                                     assetCardRow(item)
+                                        .offset(y: appeared ? 0 : 12)
+                                        .opacity(appeared ? 1 : 0)
+                                        .animation(
+                                            .spring(response: 0.42, dampingFraction: 0.78).delay(Double(idx) * 0.045),
+                                            value: appeared
+                                        )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(TelegramRowPressStyle())
 
                                 if idx < assetItems.count - 1 {
                                     Divider().padding(.leading, 68)
@@ -968,8 +961,8 @@ struct DashboardView: View {
             WalletAssetItem(
                 id: "ton",
                 imageName: "ton_logo",
-                name: "Gram",
-                symbol: "GRAM",
+                name: "Toncoin",
+                symbol: "TON",
                 amount: viewModel.overview?.tonBalance ?? 0,
                 decimals: 4,
                 rate: viewModel.overview?.tonRate ?? AssetRate(),
@@ -1516,6 +1509,15 @@ private struct WalletsManagementView: View {
                 renameTarget = nil
             }
         }
+    }
+}
+
+private struct TelegramRowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.975 : 1.0)
+            .opacity(configuration.isPressed ? 0.85 : 1.0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
