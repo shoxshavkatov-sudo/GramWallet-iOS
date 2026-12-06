@@ -75,7 +75,8 @@ final class WalletViewModel: ObservableObject {
         errorMessage = nil
         do {
             let valid = try TonMnemonic.validate(words: words)
-            let name = customName ?? (wallets.isEmpty ? "Основной кошелёк" : "Кошелёк \(wallets.count + 1)")
+            let trimmed = customName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = (trimmed?.isEmpty == false) ? trimmed! : "GLLIT #\(wallets.count + 1)"
             let entry = StoredWallet(id: UUID(), name: name, words: valid)
             wallets.append(entry)
             try KeychainStorage.saveWallets(wallets)
@@ -105,6 +106,15 @@ final class WalletViewModel: ObservableObject {
         try? KeychainStorage.saveActiveWalletId(stored.id)
         overview = nil
         await restoreActive(stored: stored)
+    }
+
+    func renameWallet(id: UUID, to newName: String) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let idx = wallets.firstIndex(where: { $0.id == id }) else { return }
+        let old = wallets[idx]
+        wallets[idx] = StoredWallet(id: old.id, name: trimmed, words: old.words)
+        try? KeychainStorage.saveWallets(wallets)
     }
 
     private func restoreActive(stored: StoredWallet) async {

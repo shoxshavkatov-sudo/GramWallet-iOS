@@ -53,7 +53,10 @@ struct DashboardView: View {
     @State private var importSeedText = ""
     @State private var copiedAddress = false
     @State private var hideBalance = false
-    @State private var displayCurrency = 0 // 0 = USD, 1 = TON, 2 = GRAM
+    @AppStorage("cardDisplayCurrency") private var cardDisplayCurrency = "GRAM"
+    @State private var cardPage: Int = 0
+    @State private var renameTargetWallet: StoredWallet?
+    @State private var renameText = ""
     @State private var sparkleTrigger = 0
     @State private var appeared = false
     @State private var livePulse = false
@@ -182,6 +185,21 @@ struct DashboardView: View {
                 onReject: { viewModel.rejectDAppTransaction() }
             )
         }
+        .alert("Переименовать кошелёк", isPresented: Binding(
+            get: { renameTargetWallet != nil },
+            set: { if !$0 { renameTargetWallet = nil } }
+        )) {
+            TextField("Название кошелька", text: $renameText)
+            Button("Сохранить") {
+                if let target = renameTargetWallet {
+                    viewModel.renameWallet(id: target.id, to: renameText)
+                }
+                renameTargetWallet = nil
+            }
+            Button("Отмена", role: .cancel) {
+                renameTargetWallet = nil
+            }
+        }
         .overlay {
             if viewModel.showWalletReveal {
                 WalletRevealOverlay(
@@ -246,24 +264,61 @@ struct DashboardView: View {
                     }
                     .padding(.top, 4)
 
-                    // Bounded 3D Front-Only Black Card
-                    FlippingBlackWalletCard(
-                        walletName: viewModel.activeWalletName,
-                        heroBalance: formattedHeroBalance,
-                        subBalance: String(format: "%.4f TON  ·  %.2f GRAM  ·  %.2f USDT", viewModel.overview?.tonBalance ?? 0, viewModel.overview?.gramBalance ?? 0, viewModel.overview?.usdtBalance ?? 0),
-                        currencyLabel: currencyLabel,
-                        address: viewModel.friendlyAddress,
-                        shortAddress: shortAddress(viewModel.friendlyAddress),
-                        hideBalance: $hideBalance,
-                        onCycleCurrency: {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                                displayCurrency = (displayCurrency + 1) % 3
+                    // Swipeable Multi-Card Carousel
+                    TabView(selection: $cardPage) {
+                        ForEach(Array(viewModel.wallets.enumerated()), id: \.element.id) { idx, w in
+                            FlippingBlackWalletCard(
+                                walletId: w.id,
+                                cardIndex: idx,
+                                walletName: w.name,
+                                heroBalance: w.id == viewModel.activeWalletId ? formattedHeroBalance : "—",
+                                address: w.id == viewModel.activeWalletId ? viewModel.friendlyAddress : "",
+                                shortAddress: w.id == viewModel.activeWalletId ? shortAddress(viewModel.friendlyAddress) : "Нажмите для переключения",
+                                hideBalance: $hideBalance,
+                                onRename: {
+                                    renameTargetWallet = w
+                                    renameText = w.name
+                                }
+                            )
+                            .padding(.horizontal, 2)
+                            .tag(idx)
+                        }
+
+                        AddWalletCarouselCard(
+                            onCreate: {
+                                if let words = viewModel.generatePendingMnemonic() {
+                                    newWalletWords = words
+                                    showAddSeedBackup = true
+                                }
+                            },
+                            onImport: {
+                                importSeedText = ""
+                                showImportWallet = true
                             }
-                            if hapticsEnabled {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        )
+                        .padding(.horizontal, 2)
+                        .tag(viewModel.wallets.count)
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .automatic))
+                    .frame(height: 232)
+                    .onChange(of: cardPage) { _, newIdx in
+                        if newIdx < viewModel.wallets.count {
+                            let target = viewModel.wallets[newIdx]
+                            if target.id != viewModel.activeWalletId {
+                                if hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                                Task { await viewModel.switchWallet(to: target) }
                             }
                         }
-                    )
+                    }
+                    .onChange(of: viewModel.activeWalletId) { _, activeId in
+                        if let idx = viewModel.wallets.firstIndex(where: { $0.id == activeId }), idx != cardPage {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                cardPage = idx
+                            }
+                        }
+                    }
                     .offset(y: appeared ? 0 : 14)
                     .opacity(appeared ? 1 : 0)
 
@@ -482,51 +537,33 @@ struct DashboardView: View {
                 }
                 .listRowBackground(rowBg)
 
-                Section("Мои кошельки") {
-                    ForEach(viewModel.wallets) { item in
-                        Button {
-                            Task { await viewModel.switchWallet(to: item) }
-                        } label: {
-                            HStack(spacing: 12) {
-                                iosIconBadge(icon: "wallet.pass.fill", color: item.id == viewModel.activeWalletId ? .blue : .gray)
-                                Text(item.name)
-                                    .foregroundStyle(.primary)
-                                Spacer()
-                                if item.id == viewModel.activeWalletId {
-                                    Image(systemName: "checkmark")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.blue)
-                                }
-                            }
-                        }
-                    }
-
-                    Button {
-                        if let words = viewModel.generatePendingMnemonic() {
-                            newWalletWords = words
-                            showAddSeedBackup = true
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "plus", color: .green)
-                            Text("Создать ещё кошелёк")
-                                .foregroundStyle(.primary)
-                        }
-                    }
-
-                    Button {
-                        importSeedText = ""
-                        showImportWallet = true
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "square.and.arrow.down.fill", color: .teal)
-                            Text("Импортировать кошелёк")
-                                .foregroundStyle(.primary)
-                        }
-                    }
-                }
-
                 Section {
+                    NavigationLink {
+                        WalletsManagementView(
+                            onCreateWallet: {
+                                if let words = viewModel.generatePendingMnemonic() {
+                                    newWalletWords = words
+                                    showAddSeedBackup = true
+                                }
+                            },
+                            onImportWallet: {
+                                importSeedText = ""
+                                showImportWallet = true
+                            }
+                        )
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "wallet.pass.fill", color: .indigo)
+                            Text("Кошельки")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(viewModel.activeWalletName)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+
                     NavigationLink {
                         ConnectedDAppsView()
                     } label: {
@@ -550,6 +587,17 @@ struct DashboardView: View {
                 .listRowBackground(rowBg)
 
                 Section("Оформление и безопасность") {
+                    Picker(selection: $cardDisplayCurrency) {
+                        Text("GRAM").tag("GRAM")
+                        Text("TON").tag("TON")
+                        Text("USD").tag("USD")
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "creditcard.fill", color: .teal)
+                            Text("Валюта на карте")
+                        }
+                    }
+
                     Picker(selection: $appThemeRaw) {
                         ForEach(AppTheme.allCases) { theme in
                             Text(theme.rawValue).tag(theme.rawValue)
@@ -983,22 +1031,14 @@ struct DashboardView: View {
         }
     }
 
-    private var currencyLabel: String {
-        switch displayCurrency {
-        case 1: return "TON"
-        case 2: return "GRAM"
-        default: return "USD"
-        }
-    }
-
     private var formattedHeroBalance: String {
-        switch displayCurrency {
-        case 1:
+        switch cardDisplayCurrency {
+        case "TON":
             return String(format: "%.4f TON", viewModel.overview?.tonBalance ?? 0)
-        case 2:
-            return String(format: "%.2f GRAM", viewModel.overview?.gramBalance ?? 0)
-        default:
+        case "USD":
             return String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0)
+        default:
+            return String(format: "%.2f GRAM", viewModel.overview?.gramBalance ?? 0)
         }
     }
 
@@ -1213,6 +1253,132 @@ private struct ConnectedDAppsView: View {
                 .frame(width: 36, height: 36)
                 .background(Color.blue.gradient)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+    }
+}
+
+private struct WalletsManagementView: View {
+    @EnvironmentObject var viewModel: WalletViewModel
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
+    let onCreateWallet: () -> Void
+    let onImportWallet: () -> Void
+
+    @State private var renameTarget: StoredWallet?
+    @State private var renameText = ""
+
+    private var screenBg: Color {
+        colorScheme == .dark ? Color.black : Color(.systemGroupedBackground)
+    }
+
+    private var rowBg: Color {
+        colorScheme == .dark ? Color(white: 0.08) : Color.white
+    }
+
+    var body: some View {
+        List {
+            Section("Ваши кошельки") {
+                ForEach(viewModel.wallets) { item in
+                    HStack(spacing: 12) {
+                        Button {
+                            Task { await viewModel.switchWallet(to: item) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "wallet.pass.fill")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 32, height: 32)
+                                    .background(item.id == viewModel.activeWalletId ? Color.blue.gradient : Color.gray.gradient)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                                Text(item.name)
+                                    .foregroundStyle(.primary)
+
+                                Spacer()
+
+                                if item.id == viewModel.activeWalletId {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(.blue)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            renameTarget = item
+                            renameText = item.name
+                        } label: {
+                            Image(systemName: "pencil")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(7)
+                                .background(Color.primary.opacity(0.06))
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .listRowBackground(rowBg)
+
+            Section {
+                Button {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        onCreateWallet()
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(Color.green.gradient)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        Text("Создать кошелёк")
+                            .foregroundStyle(.primary)
+                    }
+                }
+
+                Button {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        onImportWallet()
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "square.and.arrow.down.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(Color.teal.gradient)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        Text("Импортировать кошелёк")
+                            .foregroundStyle(.primary)
+                    }
+                }
+            }
+            .listRowBackground(rowBg)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(screenBg.ignoresSafeArea())
+        .navigationTitle("Кошельки")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Переименовать кошелёк", isPresented: Binding(
+            get: { renameTarget != nil },
+            set: { if !$0 { renameTarget = nil } }
+        )) {
+            TextField("Название кошелька", text: $renameText)
+            Button("Сохранить") {
+                if let target = renameTarget {
+                    viewModel.renameWallet(id: target.id, to: renameText)
+                }
+                renameTarget = nil
+            }
+            Button("Отмена", role: .cancel) {
+                renameTarget = nil
+            }
         }
     }
 }

@@ -153,271 +153,353 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
     }
 }
 
-/// Bounded Interactive 3D Front-Only Black Card (never overflows screen edges).
+/// Procedurally generated metallic/matte card theme per wallet.
+struct WalletCardTheme: Sendable {
+    let baseColors: [Color]
+    let accentGlow: Color
+    let borderTint: Color
+    let patternIndex: Int
+
+    static func forWallet(id: UUID, index: Int) -> WalletCardTheme {
+        let palettes: [WalletCardTheme] = [
+            // 0: Obsidian Satin
+            WalletCardTheme(
+                baseColors: [Color(red: 0.10, green: 0.11, blue: 0.15), Color(white: 0.05), Color.black],
+                accentGlow: Color(red: 0.30, green: 0.50, blue: 0.95),
+                borderTint: Color.white.opacity(0.22),
+                patternIndex: 0
+            ),
+            // 1: Midnight Cobalt
+            WalletCardTheme(
+                baseColors: [Color(red: 0.07, green: 0.13, blue: 0.26), Color(red: 0.04, green: 0.07, blue: 0.16), Color(red: 0.02, green: 0.03, blue: 0.08)],
+                accentGlow: Color(red: 0.20, green: 0.65, blue: 1.0),
+                borderTint: Color(red: 0.45, green: 0.72, blue: 1.0).opacity(0.28),
+                patternIndex: 1
+            ),
+            // 2: Deep Emerald
+            WalletCardTheme(
+                baseColors: [Color(red: 0.05, green: 0.17, blue: 0.14), Color(red: 0.03, green: 0.09, blue: 0.08), Color(red: 0.01, green: 0.04, blue: 0.04)],
+                accentGlow: Color(red: 0.16, green: 0.80, blue: 0.58),
+                borderTint: Color(red: 0.35, green: 0.85, blue: 0.65).opacity(0.26),
+                patternIndex: 2
+            ),
+            // 3: Smoked Graphite
+            WalletCardTheme(
+                baseColors: [Color(red: 0.18, green: 0.18, blue: 0.20), Color(red: 0.10, green: 0.10, blue: 0.12), Color(red: 0.05, green: 0.05, blue: 0.06)],
+                accentGlow: Color.white,
+                borderTint: Color.white.opacity(0.26),
+                patternIndex: 0
+            ),
+            // 4: Velvet Plum
+            WalletCardTheme(
+                baseColors: [Color(red: 0.18, green: 0.08, blue: 0.19), Color(red: 0.09, green: 0.04, blue: 0.11), Color(red: 0.04, green: 0.02, blue: 0.05)],
+                accentGlow: Color(red: 0.78, green: 0.38, blue: 0.95),
+                borderTint: Color(red: 0.82, green: 0.50, blue: 0.98).opacity(0.26),
+                patternIndex: 1
+            ),
+            // 5: Warm Bronze
+            WalletCardTheme(
+                baseColors: [Color(red: 0.20, green: 0.14, blue: 0.10), Color(red: 0.11, green: 0.07, blue: 0.05), Color(red: 0.05, green: 0.03, blue: 0.02)],
+                accentGlow: Color(red: 0.95, green: 0.68, blue: 0.38),
+                borderTint: Color(red: 0.95, green: 0.75, blue: 0.48).opacity(0.26),
+                patternIndex: 2
+            )
+        ]
+        let hash = abs(id.uuidString.hashValue)
+        let idx = (index == 0) ? 0 : ((hash + index) % palettes.count)
+        return palettes[idx]
+    }
+}
+
+/// Clean, minimal 3D metallic wallet card with procedural theme & subtle tilt.
 struct FlippingBlackWalletCard: View {
+    let walletId: UUID
+    let cardIndex: Int
     let walletName: String
     let heroBalance: String
-    let subBalance: String
-    let currencyLabel: String
     let address: String
     let shortAddress: String
     @Binding var hideBalance: Bool
-    let onCycleCurrency: () -> Void
+    var onRename: (() -> Void)? = nil
 
     @State private var dragTilt: CGSize = .zero
     @State private var isDragging = false
-    @State private var shimmerPhase = false
-    @State private var prismOffset: CGFloat = -1.2
     @State private var spinAngle: Double = 0
     @State private var copied = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
-        let dragX = Double(-dragTilt.height / 14).clamped(to: -11...11)
-        let dragY = Double(dragTilt.width / 14).clamped(to: -11...11)
-        let rotX = isDragging ? dragX : (shimmerPhase ? 2.2 : -2.2)
-        let rotY = isDragging ? dragY : (shimmerPhase ? 3.2 : -3.2)
-        let sheenX = isDragging
-            ? (0.5 + (dragTilt.width / 260).clamped(to: -0.4...0.4))
-            : (shimmerPhase ? 0.82 : 0.18)
-        let sheenY = isDragging
-            ? (0.25 + (dragTilt.height / 260).clamped(to: -0.3...0.3))
-            : (shimmerPhase ? 0.48 : 0.16)
+        let theme = WalletCardTheme.forWallet(id: walletId, index: cardIndex)
+        let dragX = Double(-dragTilt.height / 16).clamped(to: -10...10)
+        let dragY = Double(dragTilt.width / 16).clamped(to: -10...10)
+        let rotX = isDragging ? dragX : 0
+        let rotY = isDragging ? dragY : 0
+        let sheenX = isDragging ? (0.5 + (dragTilt.width / 260).clamped(to: -0.35...0.35)) : 0.78
+        let sheenY = isDragging ? (0.25 + (dragTilt.height / 260).clamped(to: -0.25...0.25)) : 0.22
 
         ZStack {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.07, green: 0.08, blue: 0.14),
-                                Color(red: 0.04, green: 0.05, blue: 0.08),
-                                Color.black
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: theme.baseColors,
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
                     )
-                    // Ambient holographic obsidian-aurora glow
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .fill(
-                                RadialGradient(
-                                    colors: [
-                                        Color(red: 0.25, green: 0.52, blue: 1.0).opacity(0.28),
-                                        Color(red: 0.48, green: 0.24, blue: 0.96).opacity(0.14),
-                                        Color(red: 0.06, green: 0.82, blue: 0.92).opacity(0.08),
-                                        Color.clear
-                                    ],
-                                    center: UnitPoint(x: shimmerPhase ? 0.86 : 0.68, y: shimmerPhase ? 0.22 : 0.14),
-                                    startRadius: 8,
-                                    endRadius: 230
-                                )
+                )
+                // Soft ambient corner glow
+                .overlay(
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(
+                            RadialGradient(
+                                colors: [
+                                    theme.accentGlow.opacity(0.18),
+                                    Color.clear
+                                ],
+                                center: UnitPoint(x: sheenX, y: sheenY),
+                                startRadius: 12,
+                                endRadius: 220
                             )
-                    )
-                    // Unique diagonal prism foil sweep
-                    .overlay(
-                        GeometryReader { geo in
+                        )
+                )
+                // Procedural subtle geometric pattern
+                .overlay(
+                    proceduralPattern(theme.patternIndex)
+                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                        .allowsHitTesting(false)
+                )
+                // Subtle GLLIT watermark
+                .overlay(alignment: .bottomTrailing) {
+                    Image("gllit_symbol")
+                        .resizable()
+                        .renderingMode(.template)
+                        .scaledToFit()
+                        .foregroundStyle(Color.white.opacity(0.04))
+                        .frame(width: 132, height: 132)
+                        .offset(x: 22, y: 22)
+                        .allowsHitTesting(false)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(
                             LinearGradient(
-                                stops: [
-                                    .init(color: .clear, location: 0.0),
-                                    .init(color: Color.cyan.opacity(0.10), location: 0.35),
-                                    .init(color: Color.white.opacity(0.18), location: 0.5),
-                                    .init(color: Color.purple.opacity(0.12), location: 0.65),
-                                    .init(color: .clear, location: 1.0)
+                                colors: [
+                                    theme.borderTint,
+                                    Color.white.opacity(0.06)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
-                            )
-                            .frame(width: geo.size.width * 0.75)
-                            .offset(x: prismOffset * geo.size.width)
-                            .blendMode(.screen)
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    )
-                    // Dynamic specular sheen
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .fill(
-                                RadialGradient(
-                                    colors: [
-                                        Color.white.opacity(0.22),
-                                        Color.white.opacity(0.05),
-                                        Color.clear
-                                    ],
-                                    center: UnitPoint(x: sheenX, y: sheenY),
-                                    startRadius: 10,
-                                    endRadius: 240
-                                )
-                            )
-                    )
-                    // Subtle geometric watermark
-                    .overlay(alignment: .bottomTrailing) {
-                        Image("gllit_symbol")
-                            .resizable()
-                            .renderingMode(.template)
-                            .scaledToFit()
-                            .foregroundStyle(Color.white.opacity(0.035))
-                            .frame(width: 140, height: 140)
-                            .offset(x: 24, y: 24)
-                            .allowsHitTesting(false)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(0.40),
-                                        Color(red: 0.35, green: 0.65, blue: 1.0).opacity(0.28),
-                                        Color.white.opacity(0.08)
-                                    ],
-                                    startPoint: shimmerPhase ? .topLeading : .bottomLeading,
-                                    endPoint: shimmerPhase ? .bottomTrailing : .topTrailing
-                                ),
-                                lineWidth: 1.1
-                            )
-                    )
+                            ),
+                            lineWidth: 1.0
+                        )
+                )
 
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 8) {
-                        Circle()
-                            .fill(Color.green)
-                            .frame(width: 6, height: 6)
-                            .shadow(color: .green.opacity(0.8), radius: 4)
-
-                        Text(walletName.uppercased())
-                            .font(.caption.weight(.semibold))
-                            .tracking(1.1)
-                            .foregroundStyle(Color.white.opacity(0.72))
-
-                        Image(systemName: "wave.3.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.45))
-
-                        Spacer()
-
-                        Button {
-                            onCycleCurrency()
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(currencyLabel)
-                                Image(systemName: "arrow.triangle.2.circlepath")
-                                    .font(.system(size: 9, weight: .bold))
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 8) {
+                    Button {
+                        onRename?()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(walletName)
+                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Color.white.opacity(0.88))
+                                .lineLimit(1)
+                            if onRename != nil {
+                                Image(systemName: "pencil")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Color.white.opacity(0.45))
                             }
-                            .font(.caption2.weight(.semibold).monospaced())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Color.white.opacity(0.14))
-                            .clipShape(Capsule())
                         }
-                        .buttonStyle(.plain)
                     }
+                    .buttonStyle(.plain)
 
                     Spacer()
 
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(heroBalance)
-                            .font(.system(size: 38, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .contentTransition(.numericText())
-                            .blur(radius: hideBalance ? 14 : 0)
-                            .animation(.spring(response: 0.35, dampingFraction: 0.78), value: heroBalance)
-                            .animation(.spring(response: 0.3, dampingFraction: 0.75), value: hideBalance)
+                    Text("W5")
+                        .font(.caption2.weight(.bold).monospaced())
+                        .foregroundStyle(Color.white.opacity(0.85))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Color.white.opacity(0.12))
+                        .clipShape(Capsule())
+                }
 
-                        Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                hideBalance.toggle()
-                            }
-                        } label: {
-                            Image(systemName: hideBalance ? "eye.slash.fill" : "eye.fill")
-                                .font(.subheadline)
-                                .foregroundStyle(Color.white.opacity(0.55))
+                Spacer()
+
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(heroBalance)
+                        .font(.system(size: 38, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .contentTransition(.numericText())
+                        .blur(radius: hideBalance ? 14 : 0)
+                        .animation(.spring(response: 0.32, dampingFraction: 0.8), value: heroBalance)
+                        .animation(.spring(response: 0.28, dampingFraction: 0.78), value: hideBalance)
+
+                    Button {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                            hideBalance.toggle()
                         }
-                        .buttonStyle(.plain)
+                    } label: {
+                        Image(systemName: hideBalance ? "eye.slash.fill" : "eye.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.white.opacity(0.55))
                     }
+                    .buttonStyle(.plain)
+                }
 
-                    Text(subBalance)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.white.opacity(0.52))
-                        .blur(radius: hideBalance ? 8 : 0)
-                        .padding(.top, 4)
+                Spacer()
+
+                HStack {
+                    Button {
+                        UIPasteboard.general.string = address
+                        copied = true
+                        if hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            copied = false
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                                .font(.caption2)
+                            Text(copied ? "Скопировано!" : shortAddress)
+                                .font(.caption.monospaced())
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5)
+                        .foregroundStyle(copied ? .green : Color.white.opacity(0.88))
+                        .background(Color.white.opacity(0.11))
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
 
                     Spacer()
 
-                    HStack {
-                        Button {
-                            UIPasteboard.general.string = address
-                            copied = true
-                            if hapticsEnabled {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                                copied = false
-                            }
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                                    .font(.caption2)
-                                Text(copied ? "Скопировано!" : shortAddress)
-                                    .font(.caption.monospaced())
-                            }
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 5)
-                            .foregroundStyle(copied ? .green : Color.white.opacity(0.88))
-                            .background(Color.white.opacity(0.11))
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
+                    Image("gllit_symbol")
+                        .resizable()
+                        .renderingMode(.template)
+                        .scaledToFit()
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .offset(x: CGFloat(rotY) * 0.35, y: CGFloat(-rotX) * 0.35)
+                }
+            }
+            .padding(20)
+        }
+        .frame(height: 200)
+        .shadow(color: .black.opacity(0.32), radius: 18, x: CGFloat(-rotY) * 0.5, y: 10 + CGFloat(rotX) * 0.35)
+        .rotation3DEffect(.degrees(rotX), axis: (x: 1, y: 0, z: 0), perspective: 0.68)
+        .rotation3DEffect(.degrees(rotY + spinAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.68)
+        .onTapGesture(count: 2) {
+            if hapticsEnabled {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            }
+            withAnimation(.spring(response: 0.70, dampingFraction: 0.72)) {
+                spinAngle += 360
+            }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 6)
+                .onChanged { value in
+                    isDragging = true
+                    withAnimation(.interactiveSpring(response: 0.2, dampingFraction: 0.76)) {
+                        dragTilt = value.translation
+                    }
+                }
+                .onEnded { _ in
+                    isDragging = false
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.68)) {
+                        dragTilt = .zero
+                    }
+                }
+        )
+    }
 
-                        Spacer()
+    @ViewBuilder
+    private func proceduralPattern(_ index: Int) -> some View {
+        switch index {
+        case 1:
+            // Subtle concentric orbital arcs
+            ZStack {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle()
+                        .strokeBorder(Color.white.opacity(0.035), lineWidth: 1)
+                        .frame(width: CGFloat(140 + i * 70), height: CGFloat(140 + i * 70))
+                        .offset(x: 90, y: -55)
+                }
+            }
+        case 2:
+            // Minimal diagonal contour lines
+            ZStack {
+                ForEach(0..<4, id: \.self) { i in
+                    Capsule()
+                        .fill(Color.white.opacity(0.025))
+                        .frame(width: 260, height: 1)
+                        .rotationEffect(.degrees(-22))
+                        .offset(x: 40, y: CGFloat(-40 + i * 28))
+                }
+            }
+        default:
+            EmptyView()
+        }
+    }
+}
 
-                        Image("gllit_symbol")
-                            .resizable()
-                            .renderingMode(.template)
-                            .scaledToFit()
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .offset(x: CGFloat(rotY) * 0.4, y: CGFloat(-rotX) * 0.4)
-                    }
+/// Second swipeable card for creating or importing another wallet.
+struct AddWalletCarouselCard: View {
+    let onCreate: () -> Void
+    let onImport: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        ZStack {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(isDark ? Color(white: 0.08) : Color.white.opacity(0.85))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(
+                            Color.primary.opacity(isDark ? 0.14 : 0.08),
+                            style: StrokeStyle(lineWidth: 1.2, dash: [6, 5])
+                        )
+                )
+
+            VStack(spacing: 14) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(.primary)
+
+                VStack(spacing: 3) {
+                    Text("Добавить кошелёк")
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                    Text("Создайте новую карту W5 или импортируйте сид-фразу")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
-                .padding(20)
+
+                HStack(spacing: 10) {
+                    Button("Создать", action: onCreate)
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 9)
+                        .background(Color.primary.opacity(0.09))
+                        .clipShape(Capsule())
+
+                    Button("Импорт", action: onImport)
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 9)
+                        .background(Color.primary.opacity(0.05))
+                        .clipShape(Capsule())
+                }
             }
-            .frame(height: 200)
-            .shadow(color: .black.opacity(0.36), radius: 20, x: CGFloat(-rotY) * 0.6, y: 12 + CGFloat(rotX) * 0.4)
-            .rotation3DEffect(.degrees(rotX), axis: (x: 1, y: 0, z: 0), perspective: 0.65)
-            .rotation3DEffect(.degrees(rotY + spinAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.65)
-            .onTapGesture(count: 2) {
-                if hapticsEnabled {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                }
-                withAnimation(.spring(response: 0.75, dampingFraction: 0.68)) {
-                    spinAngle += 360
-                }
-            }
-            .gesture(
-                DragGesture(minimumDistance: 6)
-                    .onChanged { value in
-                        isDragging = true
-                        withAnimation(.interactiveSpring(response: 0.2, dampingFraction: 0.72)) {
-                            dragTilt = value.translation
-                        }
-                    }
-                    .onEnded { _ in
-                        isDragging = false
-                        withAnimation(.spring(response: 0.55, dampingFraction: 0.62)) {
-                            dragTilt = .zero
-                        }
-                    }
-            )
-            .onAppear {
-                withAnimation(.easeInOut(duration: 4.0).repeatForever(autoreverses: true)) {
-                    shimmerPhase = true
-                }
-                withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: false)) {
-                    prismOffset = 1.4
-                }
-            }
+            .padding(20)
+        }
+        .frame(height: 200)
     }
 }
 
