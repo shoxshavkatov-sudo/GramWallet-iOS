@@ -756,7 +756,6 @@ private struct TONWebView: UIViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
-        context.coordinator.observeProgress(of: webView)
         context.coordinator.webView = webView
         DispatchQueue.main.async {
             onWebViewReady(webView)
@@ -864,19 +863,9 @@ private struct TONWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         let parent: TONWebView
         weak var webView: WKWebView?
-        private var progressObservation: NSKeyValueObservation?
 
         init(_ parent: TONWebView) {
             self.parent = parent
-        }
-
-        func observeProgress(of webView: WKWebView) {
-            progressObservation = webView.observe(\.estimatedProgress, options: [.new]) { [weak self] view, _ in
-                Task { @MainActor [weak self, weak view] in
-                    guard let self, let view else { return }
-                    self.parent.onProgressChange(view.estimatedProgress)
-                }
-            }
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -954,13 +943,30 @@ private struct TONWebView: UIViewRepresentable {
             }
         }
 
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            parent.onProgressChange(0.25)
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            parent.onProgressChange(0.65)
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            parent.onProgressChange(1.0)
             if let url = webView.url {
                 parent.onURLChange(url)
             }
             if let title = webView.title, !title.isEmpty {
                 parent.onTitleChange(title)
             }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            parent.onProgressChange(1.0)
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            parent.onProgressChange(1.0)
         }
 
         func webView(
