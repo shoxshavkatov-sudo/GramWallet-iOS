@@ -143,8 +143,8 @@ struct AssetDetailView: View {
                     .scaleEffect(appeared ? 1.0 : 0.96)
                     .opacity(appeared ? 1.0 : 0.0)
 
-                    // Native iOS Action Buttons (Отправить, Получить, Купить)
-                    HStack(spacing: 22) {
+                    // Stretched-Oval Liquid Glass Action Buttons (Отправить, Получить, Купить)
+                    HStack(spacing: 16) {
                         assetActionButton(title: "Отправить", icon: "arrow.up") {
                             dismiss()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
@@ -262,20 +262,22 @@ struct AssetDetailView: View {
     }
 
     private func assetActionButton(title: String, icon: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 7) {
             Button {
                 action()
             } label: {
                 Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(prominent ? .blue : .primary)
             }
-            .buttonStyle(TrueGlassCircleButtonStyle(size: 56))
+            .buttonStyle(TrueGlassOvalButtonStyle(width: 82, height: 48))
 
             Text(title)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.primary)
+                .lineLimit(1)
         }
+        .fixedSize()
     }
 
     private func loadChart() async {

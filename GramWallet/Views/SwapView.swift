@@ -8,7 +8,6 @@ enum SwapToken: String, CaseIterable, Identifiable {
     case not = "NOT"
 
     var id: String { rawValue }
-
     var symbol: String { rawValue }
 
     var name: String {
@@ -33,7 +32,6 @@ enum SwapToken: String, CaseIterable, Identifiable {
         self == .usdt ? 6 : 9
     }
 
-    /// STON.fi router address (pTON proxy for native TON).
     var stonfiAddress: String {
         switch self {
         case .ton: return "EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c"
@@ -119,7 +117,6 @@ struct SwapView: View {
             ZStack {
                 screenBg.ignoresSafeArea()
 
-                // Soft ambient glass glow
                 RadialGradient(
                     colors: [
                         Color.blue.opacity(colorScheme == .dark ? 0.16 : 0.08),
@@ -127,187 +124,170 @@ struct SwapView: View {
                         Color.clear
                     ],
                     center: .top,
-                    startRadius: 10,
+                    startRadius: 15,
                     endRadius: 360
                 )
                 .ignoresSafeArea()
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 14) {
-                        // FROM Card (Frosted Glass)
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Text("Отдаёте")
-                                    .font(.system(.caption, design: .rounded, weight: .semibold))
+                    VStack(spacing: 16) {
+                        // Unified Two-Half Glass Swap Card with centered Flip Button
+                        VStack(spacing: 0) {
+                            // Top Half: FROM
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("ОТДАЁТЕ")
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("Баланс: \(String(format: "%.4f", fromBalance)) \(fromToken.symbol)")
-                                    .font(.system(.caption, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
 
-                            HStack(spacing: 12) {
-                                Menu {
-                                    ForEach(SwapToken.allCases) { token in
-                                        Button {
-                                            selectFromToken(token)
-                                        } label: {
-                                            Label(token.name, systemImage: token == fromToken ? "checkmark" : "circle")
+                                HStack(alignment: .center, spacing: 12) {
+                                    Menu {
+                                        ForEach(SwapToken.allCases) { token in
+                                            Button {
+                                                selectFromToken(token)
+                                            } label: {
+                                                Label(token.name, systemImage: token == fromToken ? "checkmark" : "circle")
+                                            }
                                         }
-                                    }
-                                } label: {
-                                    tokenPill(fromToken)
-                                }
-
-                                Spacer()
-
-                                TextField("0.00", text: $amountText)
-                                    .keyboardType(.decimalPad)
-                                    .multilineTextAlignment(.trailing)
-                                    .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.primary)
-                                    .onChange(of: amountText) { _, _ in
-                                        scheduleQuote()
-                                    }
-                            }
-
-                            // Quick percentage chips
-                            HStack(spacing: 8) {
-                                ForEach([25, 50, 75, 100], id: \.self) { pct in
-                                    Button {
-                                        if hapticsEnabled {
-                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                        }
-                                        let val = fromBalance * Double(pct) / 100.0
-                                        amountText = val > 0 ? String(format: "%.4f", val) : ""
                                     } label: {
-                                        Text(pct == 100 ? "MAX" : "\(pct)%")
-                                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                                            .foregroundStyle(.primary)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 6)
-                                            .background(Color.primary.opacity(0.07))
-                                            .clipShape(Capsule())
+                                        tokenPill(fromToken, balance: fromBalance)
                                     }
-                                    .buttonStyle(.plain)
-                                }
-                                Spacer()
-                            }
-                        }
-                        .padding(18)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
-                        )
-                        .offset(y: appeared ? 0 : 12)
-                        .opacity(appeared ? 1 : 0)
 
-                        // Flip Button (True Glass Circle)
-                        HStack {
-                            Spacer()
-                            Button {
-                                if hapticsEnabled {
-                                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                }
-                                withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) {
-                                    flipRotation += 180
-                                    let oldFrom = fromToken
-                                    fromToken = toToken
-                                    toToken = oldFrom
-                                }
-                                scheduleQuote()
-                            } label: {
-                                Image(systemName: "arrow.up.arrow.down")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(.primary)
-                                    .rotationEffect(.degrees(flipRotation))
-                            }
-                            .buttonStyle(TrueGlassCircleButtonStyle(size: 46))
-                            Spacer()
-                        }
-                        .padding(.vertical, 2)
-
-                        // TO Card (Frosted Glass)
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Text("Получаете")
-                                    .font(.system(.caption, design: .rounded, weight: .semibold))
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("Баланс: \(String(format: "%.4f", toToken.balance(from: viewModel.overview))) \(toToken.symbol)")
-                                    .font(.system(.caption, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            HStack(spacing: 12) {
-                                Menu {
-                                    ForEach(SwapToken.allCases) { token in
-                                        Button {
-                                            selectToToken(token)
-                                        } label: {
-                                            Label(token.name, systemImage: token == toToken ? "checkmark" : "circle")
-                                        }
-                                    }
-                                } label: {
-                                    tokenPill(toToken)
-                                }
-
-                                Spacer()
-
-                                if isSimulating {
-                                    ProgressView()
-                                        .padding(.trailing, 6)
-                                } else {
-                                    Text(quote.map { String(format: "%.4f", $0.askAmount) } ?? "0.00")
+                                    TextField("0.00", text: $amountText)
+                                        .keyboardType(.decimalPad)
+                                        .multilineTextAlignment(.trailing)
                                         .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
-                                        .foregroundStyle(quote != nil ? .primary : .secondary)
-                                        .contentTransition(.numericText())
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity)
+                                        .onChange(of: amountText) { _, _ in
+                                            scheduleQuote()
+                                        }
                                 }
                             }
+                            .padding(18)
+
+                            // Centered Divider + Floating Glass Flip Button
+                            ZStack {
+                                Divider()
+                                    .padding(.horizontal, 18)
+
+                                Button {
+                                    if hapticsEnabled {
+                                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                    }
+                                    withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) {
+                                        flipRotation += 180
+                                        let oldFrom = fromToken
+                                        fromToken = toToken
+                                        toToken = oldFrom
+                                    }
+                                    scheduleQuote()
+                                } label: {
+                                    Image(systemName: "arrow.up.arrow.down")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(.primary)
+                                        .rotationEffect(.degrees(flipRotation))
+                                }
+                                .buttonStyle(TrueGlassCircleButtonStyle(size: 38))
+                            }
+
+                            // Bottom Half: TO
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("ПОЛУЧАЕТЕ")
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.secondary)
+
+                                HStack(alignment: .center, spacing: 12) {
+                                    Menu {
+                                        ForEach(SwapToken.allCases) { token in
+                                            Button {
+                                                selectToToken(token)
+                                            } label: {
+                                                Label(token.name, systemImage: token == toToken ? "checkmark" : "circle")
+                                            }
+                                        }
+                                    } label: {
+                                        tokenPill(toToken, balance: toToken.balance(from: viewModel.overview))
+                                    }
+
+                                    Spacer(minLength: 8)
+
+                                    if isSimulating {
+                                        ProgressView()
+                                    } else {
+                                        Text(quote.map { String(format: "%.4f", $0.askAmount) } ?? "0.00")
+                                            .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                                            .foregroundStyle(quote != nil ? .primary : .secondary)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.6)
+                                            .contentTransition(.numericText())
+                                    }
+                                }
+                            }
+                            .padding(18)
                         }
-                        .padding(18)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
+                            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.70), lineWidth: 0.8)
                         )
-                        .offset(y: appeared ? 0 : 16)
-                        .opacity(appeared ? 1 : 0)
+                        .scaleEffect(appeared ? 1.0 : 0.95)
+                        .opacity(appeared ? 1.0 : 0.0)
+
+                        // Quick Percentage Chips
+                        HStack(spacing: 10) {
+                            ForEach([25, 50, 75, 100], id: \.self) { pct in
+                                Button {
+                                    if hapticsEnabled {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    }
+                                    let val = fromBalance * Double(pct) / 100.0
+                                    amountText = val > 0 ? String(format: "%.4f", val) : ""
+                                } label: {
+                                    Text(pct == 100 ? "MAX" : "\(pct)%")
+                                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 36)
+                                }
+                                .buttonStyle(TrueGlassCapsuleButtonStyle())
+                            }
+                        }
+                        .offset(y: appeared ? 0 : 10)
+                        .opacity(appeared ? 1.0 : 0.0)
 
                         // Live Route & Quote Details
                         if let quote {
                             VStack(spacing: 10) {
                                 quoteRow(
-                                    title: "Курс",
+                                    title: "Курс обмена",
                                     value: "1 \(fromToken.symbol) ≈ \(String(format: "%.4f", quote.swapRate)) \(toToken.symbol)"
                                 )
+                                Divider()
                                 quoteRow(
-                                    title: "Минимум к получению (1%)",
+                                    title: "Минимум (1%)",
                                     value: "\(String(format: "%.4f", quote.minReceived)) \(toToken.symbol)"
                                 )
+                                Divider()
                                 quoteRow(
                                     title: "Влияние на цену",
                                     value: quote.priceImpact
                                 )
+                                Divider()
                                 quoteRow(
-                                    title: "Провайдер",
-                                    value: quote.isLiveDEX ? "STON.fi DEX (Live)" : "Рыночный курс"
+                                    title: "Маршрут",
+                                    value: quote.isLiveDEX ? "STON.fi DEX" : "Рыночный курс"
                                 )
                             }
                             .padding(16)
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.6), lineWidth: 0.6)
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
                             )
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
                         }
-                    }
-                    .padding(16)
-                }
-                .safeAreaInset(edge: .bottom) {
-                    VStack(spacing: 8) {
+
+                        // Primary Glass CTA Button
                         Button {
                             if hapticsEnabled {
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -326,14 +306,12 @@ struct SwapView: View {
                         }
                         .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
                         .disabled(parsedAmount <= 0 && quote == nil)
+                        .padding(.top, 4)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 10)
-                    .padding(.bottom, 14)
-                    .background(.ultraThinMaterial)
+                    .padding(18)
                 }
             }
-            .navigationTitle("Обмен (Swap)")
+            .navigationTitle("Обмен")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -341,7 +319,7 @@ struct SwapView: View {
                 }
             }
             .onAppear {
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.80)) {
+                withAnimation(.spring(response: 0.40, dampingFraction: 0.80)) {
                     appeared = true
                 }
                 if parsedAmount > 0 {
@@ -355,24 +333,32 @@ struct SwapView: View {
         }
     }
 
-    private func tokenPill(_ token: SwapToken) -> some View {
-        HStack(spacing: 8) {
+    private func tokenPill(_ token: SwapToken, balance: Double) -> some View {
+        HStack(spacing: 9) {
             Image(token.imageName)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 28, height: 28)
+                .frame(width: 30, height: 30)
                 .clipShape(Circle())
-            Text(token.symbol)
-                .font(.system(.headline, design: .rounded, weight: .bold))
-                .foregroundStyle(.primary)
-            Image(systemName: "chevron.down")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
+
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    Text(token.symbol)
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(.primary)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.secondary)
+                }
+                Text(String(format: "%.2f", balance))
+                    .font(.system(size: 11, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Color.primary.opacity(0.08))
-        .clipShape(Capsule())
+        .background(Color.primary.opacity(0.07))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func quoteRow(title: String, value: String) -> some View {
@@ -388,17 +374,13 @@ struct SwapView: View {
     }
 
     private func selectFromToken(_ token: SwapToken) {
-        if token == toToken {
-            toToken = fromToken
-        }
+        if token == toToken { toToken = fromToken }
         fromToken = token
         scheduleQuote()
     }
 
     private func selectToToken(_ token: SwapToken) {
-        if token == fromToken {
-            fromToken = toToken
-        }
+        if token == fromToken { fromToken = toToken }
         toToken = token
         scheduleQuote()
     }
@@ -419,7 +401,7 @@ struct SwapView: View {
         isSimulating = true
 
         quoteTask = Task {
-            try? await Task.sleep(nanoseconds: 260_000_000)
+            try? await Task.sleep(nanoseconds: 250_000_000)
             guard !Task.isCancelled else { return }
 
             if let live = await fetchStonfiQuote(from: from, to: to, amount: amt) {
@@ -432,7 +414,6 @@ struct SwapView: View {
                 return
             }
 
-            // Graceful fallback via live USD rates
             let rFrom = from.usdRate(from: viewModel.overview)
             let rTo = to.usdRate(from: viewModel.overview)
             let rate = (rFrom > 0 && rTo > 0) ? (rFrom / rTo) : 0

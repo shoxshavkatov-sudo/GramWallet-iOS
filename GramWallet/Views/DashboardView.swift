@@ -279,16 +279,17 @@ struct DashboardView: View {
 
                         Spacer()
 
-                        StretchyGlassCircleButton(
-                            icon: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill",
-                            size: 38,
-                            iconSize: 15
-                        ) {
+                        Button {
                             withAnimation(.easeInOut(duration: 0.25)) {
                                 let isCurrentlyDark = appThemeRaw == AppTheme.dark.rawValue
                                 appThemeRaw = isCurrentlyDark ? AppTheme.light.rawValue : AppTheme.dark.rawValue
                             }
+                        } label: {
+                            Image(systemName: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
                         }
+                        .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
                     }
                     .padding(.top, 4)
 
@@ -366,8 +367,8 @@ struct DashboardView: View {
                     .offset(y: appeared ? 0 : 14)
                     .opacity(appeared ? 1 : 0)
 
-                    // 4 Stretchy Glass Action Buttons (Отправить, Получить, Swap, QR-код)
-                    HStack(spacing: 18) {
+                    // 4 Stretched-Oval Liquid Glass Action Buttons (Отправить, Получить, Swap, QR-код)
+                    HStack(spacing: 12) {
                         appleActionButton(title: "Отправить", icon: "arrow.up") {
                             showSend = true
                         }
@@ -935,19 +936,20 @@ struct DashboardView: View {
 
     // MARK: - Helpers
     private func appleActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 7) {
             Button {
                 action()
             } label: {
                 Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.primary)
             }
-            .buttonStyle(TrueGlassCircleButtonStyle(size: 56))
+            .buttonStyle(TrueGlassOvalButtonStyle(width: 72, height: 46))
 
             Text(title)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.primary)
+                .lineLimit(1)
         }
     }
 

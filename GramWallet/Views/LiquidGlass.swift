@@ -153,56 +153,63 @@ struct LiquidGlassPillButtonStyle: ButtonStyle {
     }
 }
 
-/// Procedurally generated metallic/matte card theme per wallet.
+/// Procedurally generated volumetric metallic/aurora card theme per wallet.
 struct WalletCardTheme: Sendable {
     let baseColors: [Color]
-    let accentGlow: Color
+    let primaryOrb: Color
+    let secondaryOrb: Color
     let borderTint: Color
-    let patternIndex: Int
+    let orbSeed: Int
 
     static func forWallet(id: UUID, index: Int) -> WalletCardTheme {
         let palettes: [WalletCardTheme] = [
-            // 0: Obsidian Satin
+            // 0: Deep Obsidian & Electric Sapphire / Cyan
             WalletCardTheme(
-                baseColors: [Color(red: 0.10, green: 0.11, blue: 0.15), Color(white: 0.05), Color.black],
-                accentGlow: Color(red: 0.30, green: 0.50, blue: 0.95),
-                borderTint: Color.white.opacity(0.22),
-                patternIndex: 0
+                baseColors: [Color(red: 0.08, green: 0.10, blue: 0.18), Color(red: 0.04, green: 0.05, blue: 0.09), Color.black],
+                primaryOrb: Color(red: 0.22, green: 0.56, blue: 1.0),
+                secondaryOrb: Color(red: 0.45, green: 0.22, blue: 0.95),
+                borderTint: Color.white.opacity(0.28),
+                orbSeed: 0
             ),
-            // 1: Midnight Cobalt
+            // 1: Midnight Cobalt & Teal Aurora
             WalletCardTheme(
-                baseColors: [Color(red: 0.07, green: 0.13, blue: 0.26), Color(red: 0.04, green: 0.07, blue: 0.16), Color(red: 0.02, green: 0.03, blue: 0.08)],
-                accentGlow: Color(red: 0.20, green: 0.65, blue: 1.0),
-                borderTint: Color(red: 0.45, green: 0.72, blue: 1.0).opacity(0.28),
-                patternIndex: 1
+                baseColors: [Color(red: 0.05, green: 0.14, blue: 0.28), Color(red: 0.03, green: 0.07, blue: 0.16), Color(red: 0.01, green: 0.03, blue: 0.08)],
+                primaryOrb: Color(red: 0.10, green: 0.82, blue: 0.96),
+                secondaryOrb: Color(red: 0.26, green: 0.36, blue: 0.98),
+                borderTint: Color(red: 0.48, green: 0.78, blue: 1.0).opacity(0.32),
+                orbSeed: 1
             ),
-            // 2: Deep Emerald
+            // 2: Emerald & Mint Volumetric
             WalletCardTheme(
-                baseColors: [Color(red: 0.05, green: 0.17, blue: 0.14), Color(red: 0.03, green: 0.09, blue: 0.08), Color(red: 0.01, green: 0.04, blue: 0.04)],
-                accentGlow: Color(red: 0.16, green: 0.80, blue: 0.58),
-                borderTint: Color(red: 0.35, green: 0.85, blue: 0.65).opacity(0.26),
-                patternIndex: 2
+                baseColors: [Color(red: 0.04, green: 0.19, blue: 0.15), Color(red: 0.02, green: 0.09, blue: 0.08), Color(red: 0.01, green: 0.04, blue: 0.04)],
+                primaryOrb: Color(red: 0.15, green: 0.92, blue: 0.62),
+                secondaryOrb: Color(red: 0.08, green: 0.52, blue: 0.78),
+                borderTint: Color(red: 0.38, green: 0.90, blue: 0.68).opacity(0.30),
+                orbSeed: 2
             ),
-            // 3: Smoked Graphite
+            // 3: Cosmic Amethyst & Rose
             WalletCardTheme(
-                baseColors: [Color(red: 0.18, green: 0.18, blue: 0.20), Color(red: 0.10, green: 0.10, blue: 0.12), Color(red: 0.05, green: 0.05, blue: 0.06)],
-                accentGlow: Color.white,
-                borderTint: Color.white.opacity(0.26),
-                patternIndex: 0
+                baseColors: [Color(red: 0.18, green: 0.07, blue: 0.22), Color(red: 0.09, green: 0.04, blue: 0.12), Color(red: 0.03, green: 0.01, blue: 0.05)],
+                primaryOrb: Color(red: 0.82, green: 0.34, blue: 0.98),
+                secondaryOrb: Color(red: 0.96, green: 0.42, blue: 0.58),
+                borderTint: Color(red: 0.86, green: 0.52, blue: 1.0).opacity(0.30),
+                orbSeed: 3
             ),
-            // 4: Velvet Plum
+            // 4: Molten Bronze & Amber
             WalletCardTheme(
-                baseColors: [Color(red: 0.18, green: 0.08, blue: 0.19), Color(red: 0.09, green: 0.04, blue: 0.11), Color(red: 0.04, green: 0.02, blue: 0.05)],
-                accentGlow: Color(red: 0.78, green: 0.38, blue: 0.95),
-                borderTint: Color(red: 0.82, green: 0.50, blue: 0.98).opacity(0.26),
-                patternIndex: 1
+                baseColors: [Color(red: 0.22, green: 0.14, blue: 0.08), Color(red: 0.11, green: 0.07, blue: 0.04), Color(red: 0.04, green: 0.02, blue: 0.02)],
+                primaryOrb: Color(red: 0.98, green: 0.66, blue: 0.30),
+                secondaryOrb: Color(red: 0.88, green: 0.32, blue: 0.24),
+                borderTint: Color(red: 0.98, green: 0.78, blue: 0.50).opacity(0.30),
+                orbSeed: 4
             ),
-            // 5: Warm Bronze
+            // 5: Titanium Silver & Ice Blue
             WalletCardTheme(
-                baseColors: [Color(red: 0.20, green: 0.14, blue: 0.10), Color(red: 0.11, green: 0.07, blue: 0.05), Color(red: 0.05, green: 0.03, blue: 0.02)],
-                accentGlow: Color(red: 0.95, green: 0.68, blue: 0.38),
-                borderTint: Color(red: 0.95, green: 0.75, blue: 0.48).opacity(0.26),
-                patternIndex: 2
+                baseColors: [Color(red: 0.20, green: 0.22, blue: 0.27), Color(red: 0.11, green: 0.12, blue: 0.15), Color(red: 0.05, green: 0.05, blue: 0.07)],
+                primaryOrb: Color(red: 0.68, green: 0.84, blue: 1.0),
+                secondaryOrb: Color(red: 0.42, green: 0.52, blue: 0.88),
+                borderTint: Color.white.opacity(0.34),
+                orbSeed: 5
             )
         ]
         let hash = abs(id.uuidString.hashValue)
@@ -211,7 +218,7 @@ struct WalletCardTheme: Sendable {
     }
 }
 
-/// Clean, minimal 3D metallic wallet card with procedural theme & subtle tilt.
+/// Clean, volumetric 3D metallic wallet card with procedural liquid plasma orbs & subtle tilt.
 struct FlippingBlackWalletCard: View {
     let walletId: UUID
     let cardIndex: Int
@@ -240,25 +247,44 @@ struct FlippingBlackWalletCard: View {
                         endPoint: .bottomTrailing
                     )
                 )
-                // Soft ambient corner glow
+                // Volumetric dual liquid-plasma orbs (no lines)
+                .overlay {
+                    ZStack {
+                        Circle()
+                            .fill(theme.primaryOrb.opacity(ambientGlow ? 0.34 : 0.22))
+                            .frame(width: 190, height: 190)
+                            .blur(radius: 42)
+                            .offset(
+                                x: ambientGlow ? 95 : 70,
+                                y: ambientGlow ? -55 : -35
+                            )
+
+                        Circle()
+                            .fill(theme.secondaryOrb.opacity(ambientGlow ? 0.26 : 0.16))
+                            .frame(width: 170, height: 170)
+                            .blur(radius: 46)
+                            .offset(
+                                x: ambientGlow ? -85 : -65,
+                                y: ambientGlow ? 60 : 42
+                            )
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .allowsHitTesting(false)
+                }
+                // Subtle 3D top specular highlight for depth
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .fill(
-                            RadialGradient(
+                            LinearGradient(
                                 colors: [
-                                    theme.accentGlow.opacity(ambientGlow ? 0.22 : 0.14),
-                                    Color.clear
+                                    Color.white.opacity(0.14),
+                                    Color.clear,
+                                    Color.black.opacity(0.28)
                                 ],
-                                center: UnitPoint(x: ambientGlow ? 0.85 : 0.72, y: 0.2),
-                                startRadius: 12,
-                                endRadius: 220
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
                             )
                         )
-                )
-                // Procedural subtle geometric pattern
-                .overlay(
-                    proceduralPattern(theme.patternIndex)
-                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                         .allowsHitTesting(false)
                 )
                 // Subtle GLLIT watermark
@@ -267,24 +293,26 @@ struct FlippingBlackWalletCard: View {
                         .resizable()
                         .renderingMode(.template)
                         .scaledToFit()
-                        .foregroundStyle(Color.white.opacity(0.04))
+                        .foregroundStyle(Color.white.opacity(0.05))
                         .frame(width: 132, height: 132)
                         .offset(x: 22, y: 22)
                         .allowsHitTesting(false)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                // 3D Volumetric Bezel Border
                 .overlay(
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .strokeBorder(
                             LinearGradient(
                                 colors: [
                                     theme.borderTint,
-                                    Color.white.opacity(0.06)
+                                    Color.white.opacity(0.08),
+                                    Color.black.opacity(0.35)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
-                            lineWidth: 1.0
+                            lineWidth: 1.2
                         )
                 )
 
@@ -398,34 +426,52 @@ struct FlippingBlackWalletCard: View {
             }
         }
     }
+}
 
-    @ViewBuilder
-    private func proceduralPattern(_ index: Int) -> some View {
-        switch index {
-        case 1:
-            // Subtle concentric orbital arcs
-            ZStack {
-                ForEach(0..<3, id: \.self) { i in
-                    Circle()
-                        .strokeBorder(Color.white.opacity(0.035), lineWidth: 1)
-                        .frame(width: CGFloat(140 + i * 70), height: CGFloat(140 + i * 70))
-                        .offset(x: 90, y: -55)
-                }
+/// Stretched-oval iOS 26 Liquid Glass button style for main action buttons.
+struct TrueGlassOvalButtonStyle: ButtonStyle {
+    var width: CGFloat = 74
+    var height: CGFloat = 48
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        let isDark = colorScheme == .dark
+        Group {
+            #if compiler(>=6.2)
+            if #available(iOS 26, *) {
+                configuration.label
+                    .frame(width: width, height: height)
+                    .glassEffect(.clear.interactive(), in: .capsule)
+            } else {
+                legacyOval(configuration: configuration, isDark: isDark)
             }
-        case 2:
-            // Minimal diagonal contour lines
-            ZStack {
-                ForEach(0..<4, id: \.self) { i in
-                    Capsule()
-                        .fill(Color.white.opacity(0.025))
-                        .frame(width: 260, height: 1)
-                        .rotationEffect(.degrees(-22))
-                        .offset(x: 40, y: CGFloat(-40 + i * 28))
-                }
-            }
-        default:
-            EmptyView()
+            #else
+            legacyOval(configuration: configuration, isDark: isDark)
+            #endif
         }
+        .scaleEffect(configuration.isPressed ? 0.92 : 1.0)
+        .animation(.spring(response: 0.25, dampingFraction: 0.68), value: configuration.isPressed)
+        .onChange(of: configuration.isPressed) { _, pressed in
+            if pressed && hapticsEnabled {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+        }
+    }
+
+    private func legacyOval(configuration: Configuration, isDark: Bool) -> some View {
+        configuration.label
+            .frame(width: width, height: height)
+            .background {
+                ZStack {
+                    AppleSystemBlur().opacity(0.25)
+                    Capsule()
+                        .fill(Color.white.opacity(isDark ? (configuration.isPressed ? 0.12 : 0.04) : (configuration.isPressed ? 0.35 : 0.18)))
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(isDark ? 0.24 : 0.75), lineWidth: 0.8)
+                }
+            }
+            .clipShape(Capsule())
     }
 }
 
