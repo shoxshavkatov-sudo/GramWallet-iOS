@@ -67,15 +67,17 @@ struct LockScreenView: View {
                 HStack(spacing: 24) {
                     if !isSettingNewPin && lockManager.faceIDEnabled {
                         Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             Task { await lockManager.authenticateWithBiometrics() }
                         } label: {
                             Image(systemName: "faceid")
-                                .font(.title2)
+                                .font(.title2.weight(.medium))
                                 .foregroundStyle(.primary)
-                                .frame(width: 72, height: 72)
+                                .frame(width: 74, height: 74)
                         }
+                        .buttonStyle(TrueGlassCircleButtonStyle(size: 74))
                     } else {
-                        Color.clear.frame(width: 72, height: 72)
+                        Color.clear.frame(width: 74, height: 74)
                     }
 
                     keypadButton("0") {
@@ -84,14 +86,16 @@ struct LockScreenView: View {
 
                     Button {
                         if !enteredPin.isEmpty {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             enteredPin.removeLast()
                         }
                     } label: {
                         Image(systemName: "delete.left")
-                            .font(.title3)
+                            .font(.title3.weight(.medium))
                             .foregroundStyle(.primary)
-                            .frame(width: 72, height: 72)
+                            .frame(width: 74, height: 74)
                     }
+                    .buttonStyle(TrueGlassCircleButtonStyle(size: 74))
                 }
             }
 
@@ -130,19 +134,11 @@ struct LockScreenView: View {
             action()
         } label: {
             Text(title)
-                .font(.system(size: 28, weight: .medium, design: .rounded))
+                .font(.system(size: 29, weight: .medium, design: .rounded))
                 .foregroundStyle(.primary)
-                .frame(width: 72, height: 72)
-                .background(
-                    Circle()
-                        .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                )
-                .overlay(
-                    Circle()
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7)
-                )
+                .frame(width: 74, height: 74)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TrueGlassCircleButtonStyle(size: 74))
     }
 
     private func appendDigit(_ digit: String) {

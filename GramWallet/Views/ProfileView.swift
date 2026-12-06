@@ -84,30 +84,26 @@ struct ProfileView: View {
     }
 
     private var coverHeader: some View {
-        let coverColors: [Color] = colorScheme == .dark
-            ? [Color(red: 0.08, green: 0.16, blue: 0.34), Color(red: 0.05, green: 0.07, blue: 0.14), Color.black]
-            : [Color(red: 0.24, green: 0.56, blue: 0.98), Color(red: 0.16, green: 0.36, blue: 0.85)]
-
-        return ZStack(alignment: .bottom) {
-            LinearGradient(colors: coverColors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                .frame(height: 185)
-                .overlay(
-                    RadialGradient(
-                        colors: [Color.white.opacity(0.20), Color.clear],
-                        center: .topTrailing,
-                        startRadius: 10,
-                        endRadius: 200
-                    )
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        ZStack {
+            // Мягкое фоновое свечение вместо громоздкого прямоугольника
+            RadialGradient(
+                colors: [
+                    Color.blue.opacity(colorScheme == .dark ? 0.28 : 0.16),
+                    Color.cyan.opacity(colorScheme == .dark ? 0.12 : 0.06),
+                    Color.clear
+                ],
+                center: .center,
+                startRadius: 12,
+                endRadius: 150
+            )
+            .frame(height: 150)
 
             PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                 avatarView
             }
             .buttonStyle(.plain)
-            .offset(y: 44)
         }
-        .padding(.bottom, 42)
+        .padding(.top, 6)
     }
 
     private var avatarView: some View {
@@ -116,59 +112,109 @@ struct ProfileView: View {
                 Image(uiImage: avatarImage)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 96, height: 96)
+                    .frame(width: 108, height: 108)
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(Color.white, lineWidth: 3))
-                    .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.22 : 0.85), lineWidth: 2)
+                    )
+                    .shadow(color: .black.opacity(0.20), radius: 18, y: 8)
             } else {
                 Circle()
-                    .fill(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 96, height: 96)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(red: 0.20, green: 0.56, blue: 1.0), Color(red: 0.34, green: 0.32, blue: 0.96)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 108, height: 108)
                     .overlay(
                         Text(String(profileName.prefix(1)).uppercased())
-                            .font(.system(size: 40, weight: .bold, design: .rounded))
+                            .font(.system(size: 44, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
                     )
-                    .overlay(Circle().stroke(Color.white, lineWidth: 3))
-                    .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.25 : 0.85), lineWidth: 2)
+                    )
+                    .shadow(color: Color.blue.opacity(0.28), radius: 18, y: 8)
             }
 
-            Image(systemName: "camera.fill")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(Color.black.opacity(0.8))
-                .clipShape(Circle())
-                .overlay(Circle().stroke(Color.white, lineWidth: 2))
+            cameraBadge
         }
     }
 
+    @ViewBuilder
+    private var cameraBadge: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            Image(systemName: "camera.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 32, height: 32)
+                .glassEffect(.clear.interactive(), in: .circle)
+        } else {
+            Image(systemName: "camera.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+        }
+        #else
+        Image(systemName: "camera.fill")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 32, height: 32)
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+        #endif
+    }
+
     private var nameSection: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             Button {
                 draftName = profileName
                 showEditName = true
             } label: {
                 HStack(spacing: 6) {
                     Text(profileName)
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
-                    Image(systemName: "pencil")
-                        .font(.caption)
+                    Image(systemName: "pencil.circle.fill")
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
             }
             .buttonStyle(.plain)
 
-            Button {
-                draftUsername = cleanUsername
-                showEditUsername = true
-            } label: {
-                Text(cleanUsername.isEmpty ? "Указать @username" : "@\(cleanUsername)")
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                    .foregroundStyle(.blue)
+            HStack(spacing: 8) {
+                Button {
+                    draftUsername = cleanUsername
+                    showEditUsername = true
+                } label: {
+                    Text(cleanUsername.isEmpty ? "Указать @username" : "@\(cleanUsername)")
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(.blue)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
+
+                if !viewModel.friendlyAddress.isEmpty {
+                    let addr = viewModel.friendlyAddress
+                    let shortAddr = addr.count > 10 ? "\(addr.prefix(4))...\(addr.suffix(4))" : addr
+                    Text(shortAddr)
+                        .font(.system(.caption, design: .monospaced, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule().fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05))
+                        )
+                }
             }
-            .buttonStyle(.plain)
         }
     }
 

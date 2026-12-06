@@ -26,6 +26,8 @@
 	<string>Используется для защиты доступа и подтверждения транзакций в GLLIT WALLET.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Используется для сканирования QR-кодов адресов и TON Connect.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Используется для записи голосовых сообщений в чате GLLIT WALLET.</string>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundleAlternateIcons</key>

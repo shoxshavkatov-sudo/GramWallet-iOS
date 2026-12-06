@@ -1,3 +1,4 @@
+import AVFoundation
 import CryptoKit
 import GramCore
 import SwiftUI
@@ -10,18 +11,22 @@ struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     let senderPubKeyHex: String?
     let signatureHex: String?
     let text: String
+    let audioBase64: String?
+    let audioDuration: Double?
     let timestamp: TimeInterval
 }
 
 struct ChatConversation: Codable, Identifiable, Equatable, Sendable {
-    let id: String // peer username (lowercase)
+    let id: String
     var peerUsername: String
     var peerDisplayName: String
     var peerAddress: String?
     var messages: [ChatMessage]
 
     var lastMessageText: String {
-        messages.last?.text ?? "Начните переписку"
+        guard let last = messages.last else { return "Начните переписку" }
+        if last.audioBase64 != nil { return "🎤 Голосовое сообщение" }
+        return last.text
     }
 
     var lastTimestamp: Date {
@@ -32,6 +37,115 @@ struct ChatConversation: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+// MARK: - Voice Recorder & Player Manager
+
+@MainActor
+final class VoiceAudioManager: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    static let shared = VoiceAudioManager()
+
+    @Published var isRecording = false
+    @Published var recordingSeconds: TimeInterval = 0
+    @Published var playingMessageId: String?
+
+    private var recorder: AVAudioRecorder?
+    private var player: AVAudioPlayer?
+    private var recordingURL: URL?
+    private var timer: Timer?
+
+    func startRecording() {
+        let session = AVAudioSession.sharedInstance()
+        session.requestRecordPermission { [weak self] granted in
+            Task { @MainActor in
+                guard granted, let self else { return }
+                do {
+                    try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+                    try session.setActive(true)
+                    let url = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("voice_\(UUID().uuidString).m4a")
+                    let settings: [String: Any] = [
+                        AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+                        AVSampleRateKey: 16000,
+                        AVNumberOfChannelsKey: 1,
+                        AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
+                        AVEncoderBitRateKey: 24000
+                    ]
+                    let rec = try AVAudioRecorder(url: url, settings: settings)
+                    rec.record()
+                    self.recorder = rec
+                    self.recordingURL = url
+                    self.recordingSeconds = 0
+                    self.isRecording = true
+                    self.timer?.invalidate()
+                    self.timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                        Task { @MainActor in
+                            self?.recordingSeconds += 0.25
+                        }
+                    }
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                } catch {}
+            }
+        }
+    }
+
+    func stopRecording() -> (Data, Double)? {
+        timer?.invalidate()
+        timer = nil
+        recorder?.stop()
+        recorder = nil
+        isRecording = false
+        let duration = max(1.0, recordingSeconds)
+        recordingSeconds = 0
+        guard let url = recordingURL,
+              let data = try? Data(contentsOf: url) else {
+            return nil
+        }
+        try? FileManager.default.removeItem(at: url)
+        recordingURL = nil
+        return (data, duration)
+    }
+
+    func cancelRecording() {
+        timer?.invalidate()
+        timer = nil
+        recorder?.stop()
+        recorder = nil
+        isRecording = false
+        recordingSeconds = 0
+        if let url = recordingURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        recordingURL = nil
+    }
+
+    func togglePlayback(messageId: String, audioBase64: String) {
+        if playingMessageId == messageId {
+            player?.stop()
+            player = nil
+            playingMessageId = nil
+            return
+        }
+        guard let data = Data(base64Encoded: audioBase64) else { return }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+            let p = try AVAudioPlayer(data: data)
+            p.delegate = self
+            p.play()
+            player = p
+            playingMessageId = messageId
+        } catch {}
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in
+            self.playingMessageId = nil
+            self.player = nil
+        }
+    }
+}
+
+// MARK: - Decentralized TON-Signed Chat Service
+
 @MainActor
 final class ChatService: ObservableObject {
     static let shared = ChatService()
@@ -39,7 +153,7 @@ final class ChatService: ObservableObject {
     @Published var conversations: [ChatConversation] = []
     @Published var isSending = false
 
-    private let storageKey = "gllit_chat_conversations_v2"
+    private let storageKey = "gllit_chat_conversations_v3"
     private let relayBase = "https://ntfy.sh"
     private var pollTask: Task<Void, Never>?
 
@@ -153,6 +267,8 @@ final class ChatService: ObservableObject {
 
     func sendMessage(
         text: String,
+        audioBase64: String? = nil,
+        audioDuration: Double? = nil,
         myUsername: String,
         myName: String,
         wallet: TonWalletInstance?,
@@ -161,12 +277,11 @@ final class ChatService: ObservableObject {
         let cleanText = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let me = Self.cleanUsername(myUsername)
         let peer = Self.cleanUsername(peerUsername)
-        guard !cleanText.isEmpty, !me.isEmpty, !peer.isEmpty else { return }
+        guard (!cleanText.isEmpty || audioBase64 != nil), !me.isEmpty, !peer.isEmpty else { return }
 
         let ts = Date().timeIntervalSince1970
         let id = UUID().uuidString
 
-        // Sign message with TON wallet Ed25519 key (100% free, zero gas)
         var sigHex: String? = nil
         var pubHex: String? = nil
         let myAddr = wallet?.address.toString(bounceable: false)
@@ -186,6 +301,8 @@ final class ChatService: ObservableObject {
             senderPubKeyHex: pubHex,
             signatureHex: sigHex,
             text: cleanText,
+            audioBase64: audioBase64,
+            audioDuration: audioDuration,
             timestamp: ts
         )
 
@@ -200,7 +317,7 @@ final class ChatService: ObservableObject {
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.httpBody = body
-        req.timeoutInterval = 6
+        req.timeoutInterval = 8
         _ = try? await URLSession.shared.data(for: req)
     }
 
@@ -298,6 +415,8 @@ final class ChatService: ObservableObject {
     }
 }
 
+// MARK: - Chat List View (Redesigned Cover)
+
 struct ChatView: View {
     var initialPeerUsername: String? = nil
 
@@ -331,22 +450,61 @@ struct ChatView: View {
             List {
                 if chatUsername.isEmpty {
                     Section {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Задайте @username для общения")
-                                .font(.headline)
-                            Text("Регистрация не нужна — сообщения подписываются ключом вашего TON-кошелька и отправляются бесплатно.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Button("Выбрать @username") {
+                        VStack(spacing: 14) {
+                            ZStack {
+                                RadialGradient(
+                                    colors: [Color.blue.opacity(0.28), Color.cyan.opacity(0.10), .clear],
+                                    center: .center,
+                                    startRadius: 8,
+                                    endRadius: 70
+                                )
+                                .frame(width: 120, height: 86)
+
+                                Image(systemName: "bubble.left.and.text.bubble.right.fill")
+                                    .font(.system(size: 32, weight: .semibold))
+                                    .foregroundStyle(.blue)
+                                    .frame(width: 64, height: 64)
+                                    .background(
+                                        Circle()
+                                            .fill(Color.blue.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                                    )
+                                    .overlay(
+                                        Circle()
+                                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.7), lineWidth: 0.8)
+                                    )
+                            }
+
+                            VStack(spacing: 5) {
+                                Text("TON Мессенджер")
+                                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                                Text("Задайте @username — сообщения подписываются ключом вашего кошелька и отправляются бесплатно.")
+                                    .font(.system(.subheadline, design: .rounded))
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                            }
+
+                            Button {
                                 usernameDraft = ""
                                 showSetUsername = true
+                            } label: {
+                                Label("Выбрать @username", systemImage: "at")
+                                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 46)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .buttonBorderShape(.capsule)
-                            .tint(.blue)
+                            .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
                         }
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 10)
                     }
+                    .listRowBackground(
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.7), lineWidth: 0.8)
+                            )
+                    )
                 }
 
                 let cleanedSearch = ChatService.cleanUsername(searchText)
@@ -393,25 +551,25 @@ struct ChatView: View {
                     )
                     .listRowBackground(Color.clear)
                 } else if !filteredConversations.isEmpty {
-                    Section("Чаты") {
+                    Section {
                         ForEach(filteredConversations) { conv in
                             Button {
                                 activePeerUsername = conv.peerUsername
                             } label: {
-                                HStack(spacing: 12) {
+                                HStack(spacing: 14) {
                                     Circle()
-                                        .fill(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        .frame(width: 48, height: 48)
+                                        .fill(LinearGradient(colors: [.blue, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .frame(width: 50, height: 50)
                                         .overlay(
                                             Text(String(conv.peerDisplayName.replacingOccurrences(of: "@", with: "").prefix(1)).uppercased())
                                                 .font(.title3.bold())
                                                 .foregroundStyle(.white)
                                         )
 
-                                    VStack(alignment: .leading, spacing: 3) {
+                                    VStack(alignment: .leading, spacing: 4) {
                                         HStack {
                                             Text(conv.peerDisplayName)
-                                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                                .font(.system(.body, design: .rounded, weight: .semibold))
                                                 .foregroundStyle(.primary)
                                             Spacer()
                                             Text(conv.lastTimestamp.formatted(date: .omitted, time: .shortened))
@@ -419,12 +577,12 @@ struct ChatView: View {
                                                 .foregroundStyle(.secondary)
                                         }
                                         Text(conv.lastMessageText)
-                                            .font(.caption)
+                                            .font(.subheadline)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
                                     }
                                 }
-                                .padding(.vertical, 2)
+                                .padding(.vertical, 4)
                             }
                         }
                         .onDelete { offsets in
@@ -506,11 +664,14 @@ struct ChatView: View {
     }
 }
 
+// MARK: - Telegram iOS 26 Chat Thread (No Frosted Bars, Glass Bubbles, Voice Messages)
+
 private struct ChatThreadView: View {
     let peerUsername: String
 
     @EnvironmentObject var viewModel: WalletViewModel
     @ObservedObject private var chatService = ChatService.shared
+    @ObservedObject private var voice = VoiceAudioManager.shared
     @AppStorage("chatUsername") private var chatUsername = ""
     @AppStorage("profileName") private var profileName = "GLLIT User"
     @Environment(\.colorScheme) private var colorScheme
@@ -562,7 +723,7 @@ private struct ChatThreadView: View {
             }
         }
         .navigationBarBackButtonHidden(true)
-        // Telegram iOS 26 Glass Top Bar
+        // Floating Telegram iOS 26 Top Bar (NO frosted background bar behind it)
         .safeAreaInset(edge: .top) {
             HStack(spacing: 12) {
                 Button {
@@ -598,42 +759,90 @@ private struct ChatThreadView: View {
                     )
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(.ultraThinMaterial)
+            .padding(.vertical, 6)
         }
-        // Telegram iOS 26 Glass Bottom Input Toolbar
+        // Floating Telegram iOS 26 Bottom Toolbar (NO frosted background bar behind it)
         .safeAreaInset(edge: .bottom) {
-            HStack(alignment: .bottom, spacing: 8) {
-                Button {
-                    showSendTON = true
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.primary)
-                }
-                .buttonStyle(TrueGlassCircleButtonStyle(size: 38))
+            if voice.isRecording {
+                HStack(spacing: 10) {
+                    Button {
+                        voice.cancelRecording()
+                    } label: {
+                        Image(systemName: "trash.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.red)
+                    }
+                    .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
 
-                inputPill {
-                    TextField("сообщение", text: $messageText, axis: .vertical)
-                        .lineLimit(1...5)
-                        .font(.system(size: 16, design: .rounded))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                }
+                    inputPill {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(Color.red)
+                                .frame(width: 8, height: 8)
+                            Text(String(format: "0:%02d", Int(voice.recordingSeconds)))
+                                .font(.system(.subheadline, design: .monospaced).weight(.semibold))
+                            Text("Запись голоса...")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                    }
 
-                Button {
-                    sendCurrentMessage()
-                } label: {
-                    Image(systemName: messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "mic" : "arrow.up")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.primary : Color.blue)
+                    Button {
+                        sendRecordedVoice()
+                    } label: {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.blue)
+                    }
+                    .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
                 }
-                .buttonStyle(TrueGlassCircleButtonStyle(size: 38))
-                .disabled(messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            } else {
+                HStack(alignment: .bottom, spacing: 8) {
+                    Button {
+                        showSendTON = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
+
+                    inputPill {
+                        TextField("сообщение", text: $messageText, axis: .vertical)
+                            .lineLimit(1...5)
+                            .font(.system(size: 16, design: .rounded))
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 9)
+                    }
+
+                    if messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Button {
+                            voice.startRecording()
+                        } label: {
+                            Image(systemName: "mic")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
+                    } else {
+                        Button {
+                            sendCurrentMessage()
+                        } label: {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(.blue)
+                        }
+                        .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.ultraThinMaterial)
         }
         .sheet(isPresented: $showSendTON) {
             SendView(initialDestination: conversation?.peerAddress ?? "")
@@ -643,6 +852,9 @@ private struct ChatThreadView: View {
         }
         .onDisappear {
             chatService.stopPolling()
+            if voice.isRecording {
+                voice.cancelRecording()
+            }
         }
     }
 
@@ -652,40 +864,105 @@ private struct ChatThreadView: View {
         HStack {
             if isMine { Spacer(minLength: 56) }
 
-            HStack(alignment: .bottom, spacing: 6) {
-                Text(msg.text)
-                    .font(.system(size: 16, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                HStack(spacing: 2) {
-                    Text(timeStr)
-                        .font(.system(size: 11, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                    if isMine {
-                        Image(systemName: msg.signatureHex != nil ? "checkmark.seal.fill" : "checkmark")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .background {
-                if isMine {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(colorScheme == .dark ? Color.white.opacity(0.16) : Color.blue.opacity(0.14))
+            bubbleGlass(isMine: isMine) {
+                if let audioB64 = msg.audioBase64 {
+                    voiceBubbleContent(msg: msg, audioB64: audioB64, timeStr: timeStr, isMine: isMine)
                 } else {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(.ultraThinMaterial)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.6), lineWidth: 0.5)
-                        )
+                    HStack(alignment: .bottom, spacing: 6) {
+                        Text(msg.text)
+                            .font(.system(size: 16, design: .rounded))
+                            .foregroundStyle(.primary)
+
+                        HStack(spacing: 2) {
+                            Text(timeStr)
+                                .font(.system(size: 11, design: .rounded).monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            if isMine {
+                                Image(systemName: msg.signatureHex != nil ? "checkmark.seal.fill" : "checkmark")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
                 }
             }
 
             if !isMine { Spacer(minLength: 56) }
         }
+    }
+
+    private func voiceBubbleContent(msg: ChatMessage, audioB64: String, timeStr: String, isMine: Bool) -> some View {
+        let isPlaying = voice.playingMessageId == msg.id
+        let dur = Int((msg.audioDuration ?? 1).rounded())
+        return HStack(spacing: 10) {
+            Button {
+                voice.togglePlayback(messageId: msg.id, audioBase64: audioB64)
+            } label: {
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(isMine ? Color.blue : Color.primary.opacity(0.65))
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+
+            HStack(spacing: 2.5) {
+                ForEach(0..<14, id: \.self) { idx in
+                    let heights: [CGFloat] = [8, 14, 20, 12, 18, 24, 15, 10, 22, 16, 12, 19, 14, 9]
+                    Capsule()
+                        .fill(isPlaying ? Color.blue : Color.primary.opacity(0.45))
+                        .frame(width: 2.5, height: heights[idx % heights.count])
+                }
+            }
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(String(format: "0:%02d", dur))
+                    .font(.system(size: 11, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(timeStr)
+                    .font(.system(size: 10, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private func bubbleGlass<Content: View>(isMine: Bool, @ViewBuilder content: () -> Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content()
+                .glassEffect(
+                    isMine ? .clear.tint(.blue.opacity(0.28)) : .clear,
+                    in: .rect(cornerRadius: 20)
+                )
+        } else {
+            legacyBubble(isMine: isMine, content: content)
+        }
+        #else
+        legacyBubble(isMine: isMine, content: content)
+        #endif
+    }
+
+    @ViewBuilder
+    private func legacyBubble<Content: View>(isMine: Bool, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .fill(isMine ? Color.blue.opacity(0.16) : Color.clear)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.6)
+                    )
+            )
     }
 
     @ViewBuilder
@@ -696,11 +973,11 @@ private struct ChatThreadView: View {
                 .glassEffect(.clear.interactive(), in: .capsule)
         } else {
             content()
-                .background(Color.primary.opacity(0.08), in: Capsule())
+                .background(.ultraThinMaterial, in: Capsule())
         }
         #else
         content()
-            .background(Color.primary.opacity(0.08), in: Capsule())
+            .background(.ultraThinMaterial, in: Capsule())
         #endif
     }
 
@@ -712,6 +989,23 @@ private struct ChatThreadView: View {
         Task {
             await chatService.sendMessage(
                 text: textToSend,
+                myUsername: chatUsername,
+                myName: profileName,
+                wallet: viewModel.wallet,
+                to: peerUsername
+            )
+        }
+    }
+
+    private func sendRecordedVoice() {
+        guard let (data, duration) = voice.stopRecording() else { return }
+        let b64 = data.base64EncodedString()
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Task {
+            await chatService.sendMessage(
+                text: "",
+                audioBase64: b64,
+                audioDuration: duration,
                 myUsername: chatUsername,
                 myName: profileName,
                 wallet: viewModel.wallet,
