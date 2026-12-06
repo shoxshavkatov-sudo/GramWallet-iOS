@@ -88,9 +88,9 @@ struct DashboardView: View {
                     .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
             }
             .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-            .animation(.spring(response: 0.32, dampingFraction: 0.68), value: isSelected)
+            .animation(.spring(response: 0.24, dampingFraction: 0.72), value: isSelected)
         }
-        .animation(.spring(response: 0.36, dampingFraction: 0.84), value: selectedTab)
+        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: selectedTab)
         .onChange(of: selectedTab) { _, _ in
             if hapticsEnabled {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -144,14 +144,20 @@ struct DashboardView: View {
                 onReceive: { showReceive = true }
             )
         }
-        .sheet(item: $viewModel.pendingTransfer) { req in
+        .sheet(item: Binding(
+            get: { viewModel.isBrowserOpen ? nil : viewModel.pendingTransfer },
+            set: { viewModel.pendingTransfer = $0 }
+        )) { req in
             SendView(
                 initialDestination: req.destination,
                 initialAmount: req.amount,
                 initialComment: req.comment
             )
         }
-        .sheet(item: $viewModel.pendingTonConnect) { req in
+        .sheet(item: Binding(
+            get: { viewModel.isBrowserOpen ? nil : viewModel.pendingTonConnect },
+            set: { viewModel.pendingTonConnect = $0 }
+        )) { req in
             NavigationStack {
                 VStack(spacing: 22) {
                     Spacer()
@@ -212,7 +218,7 @@ struct DashboardView: View {
             }
         }
         .sheet(item: Binding(
-            get: { viewModel.tonConnect.pendingDAppTx },
+            get: { viewModel.isBrowserOpen ? nil : viewModel.tonConnect.pendingDAppTx },
             set: { viewModel.tonConnect.pendingDAppTx = $0 }
         )) { dappTx in
             NavigationStack {
@@ -231,7 +237,7 @@ struct DashboardView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(dappTx.messages) { msg in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(String(format: "%.4f GRAM", Double(msg.amountNanotons) / 1_000_000_000.0))
+                                Text(String(format: "%.4f TON", Double(msg.amountNanotons) / 1_000_000_000.0))
                                     .font(.headline.monospacedDigit())
                                 Text(msg.address)
                                     .font(.caption.monospaced())

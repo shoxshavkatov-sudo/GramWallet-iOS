@@ -39,6 +39,12 @@ final class TonConnectService: ObservableObject {
     private let bridgeBase = "https://bridge.tonapi.io/bridge"
     private var sseTasks: [String: Task<Void, Never>] = [:]
     private weak var viewModel: WalletViewModel?
+    private lazy var sseSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 300
+        config.timeoutIntervalForResource = 3600
+        return URLSession(configuration: config)
+    }()
 
     init() {
         loadSessions()
@@ -63,11 +69,11 @@ final class TonConnectService: ObservableObject {
         }
     }
 
-    func connect(wallet: WalletV5R1, request: TonConnectRequest) async throws {
-        let priv = Curve25519.KeyAgreement.PrivateKey()
-        let privHex = priv.rawRepresentation.map { String(format: "%02x", $0) }.joined()
-        let pubHex = priv.publicKey.rawRepresentation.map { String(format: "%02x", $0) }.joined()
-
+    func buildConnectResponse(
+        wallet: WalletV5R1,
+        domain: String,
+        tonProofPayload: String?
+    ) throws -> [String: Any] {
         let stateInitB64 = try wallet.stateInitBOCBase64()
         let pubKeyHex = wallet.publicKey.map { String(format: "%02x", $0) }.joined()
 
@@ -81,9 +87,9 @@ final class TonConnectService: ObservableObject {
             ]
         ]
 
-        if let proofPayload = request.tonProofPayload {
-            let domain = URL(string: request.dAppURL)?.host ?? URL(string: request.manifestURL)?.host ?? "ton.org"
-            let domainBytes = Data(domain.utf8)
+        if let proofPayload = tonProofPayload {
+            let cleanDomain = domain.isEmpty ? "ton.org" : domain
+            let domainBytes = Data(cleanDomain.utf8)
             let timestamp = UInt64(Date().timeIntervalSince1970)
             var message = Data("ton-proof-item-v2/".utf8)
             var wc = Int32(0).bigEndian
@@ -109,7 +115,7 @@ final class TonConnectService: ObservableObject {
                     "timestamp": timestamp,
                     "domain": [
                         "lengthBytes": domainBytes.count,
-                        "value": domain
+                        "value": cleanDomain
                     ],
                     "signature": sig.base64EncodedString(),
                     "payload": proofPayload
@@ -117,14 +123,14 @@ final class TonConnectService: ObservableObject {
             ])
         }
 
-        let responseObj: [String: Any] = [
+        return [
             "event": "connect",
             "id": Int64(Date().timeIntervalSince1970 * 1000),
             "payload": [
                 "device": [
                     "platform": "iphone",
                     "appName": "GLLIT WALLET",
-                    "appVersion": "1.0",
+                    "appVersion": "1.1",
                     "maxProtocolVersion": 2,
                     "features": [
                         "SendTransaction",
@@ -134,6 +140,49 @@ final class TonConnectService: ObservableObject {
                 "items": items
             ]
         ]
+    }
+
+    func registerLocalSession(id: String, dAppName: String, dAppURL: String) {
+        let session = TonConnectSession(
+            id: id,
+            sessionPrivateKeyHex: "",
+            sessionPublicKeyHex: "",
+            dAppName: dAppName,
+            dAppURL: dAppURL,
+            createdAt: Date()
+        )
+        sessions.removeAll { $0.dAppURL == dAppURL || $0.id == id }
+        sessions.append(session)
+        saveSessions()
+    }
+
+    func executeDAppTransaction(
+        wallet: WalletV5R1,
+        client: TonMainnetClient,
+        messages: [TonConnectDAppTxMessage],
+        validUntil: UInt32
+    ) async throws -> String {
+        let seqno = (try? await client.fetchSeqno(address: wallet.address.toString(bounceable: false))) ?? 0
+        let mapped: [(TonAddress, UInt64, Bool, String?, String?)] = try messages.map { msg in
+            let addr = try TonAddress(string: msg.address)
+            return (addr, msg.amountNanotons, !msg.address.hasPrefix("UQ"), msg.payloadBase64, msg.stateInitBase64)
+        }
+        let boc = try wallet.createDAppTransferBOC(messages: mapped, seqno: seqno, validUntil: validUntil)
+        try await client.sendBOC(boc)
+        return boc.base64EncodedString()
+    }
+
+    func connect(wallet: WalletV5R1, request: TonConnectRequest) async throws {
+        let priv = Curve25519.KeyAgreement.PrivateKey()
+        let privHex = priv.rawRepresentation.map { String(format: "%02x", $0) }.joined()
+        let pubHex = priv.publicKey.rawRepresentation.map { String(format: "%02x", $0) }.joined()
+
+        let domain = URL(string: request.dAppURL)?.host ?? URL(string: request.manifestURL)?.host ?? "ton.org"
+        let responseObj = try buildConnectResponse(
+            wallet: wallet,
+            domain: domain,
+            tonProofPayload: request.tonProofPayload
+        )
 
         let jsonData = try JSONSerialization.data(withJSONObject: responseObj)
         try await sendEncryptedBridgeMessage(
@@ -212,13 +261,15 @@ final class TonConnectService: ObservableObject {
     }
 
     private func startListener(for session: TonConnectSession) {
+        guard !session.sessionPublicKeyHex.isEmpty, !session.sessionPrivateKeyHex.isEmpty else { return }
         sseTasks[session.id]?.cancel()
         let bridge = self.bridgeBase
+        let urlSession = self.sseSession
         sseTasks[session.id] = Task { [weak self] in
             guard let url = URL(string: "\(bridge)/events?client_id=\(session.sessionPublicKeyHex)") else { return }
             while !Task.isCancelled {
                 do {
-                    let (bytes, _) = try await URLSession.shared.bytes(from: url)
+                    let (bytes, _) = try await urlSession.bytes(from: url)
                     for try await line in bytes.lines {
                         if Task.isCancelled { break }
                         guard line.hasPrefix("data:") else { continue }

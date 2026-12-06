@@ -168,15 +168,16 @@ public final class TonMainnetClient: Sendable {
     private let session: URLSession
     private let tonAPIBase = URL(string: "https://tonapi.io/v2")!
     private let tonCenterBase = URL(string: "https://toncenter.com/api/v2")!
+    private let tonCenterV3Base = URL(string: "https://toncenter.com/api/v3")!
 
     public init(session: URLSession? = nil) {
         if let session {
             self.session = session
         } else {
             let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 12
-            config.timeoutIntervalForResource = 20
-            config.waitsForConnectivity = true
+            config.timeoutIntervalForRequest = 6
+            config.timeoutIntervalForResource = 12
+            config.waitsForConnectivity = false
             self.session = URLSession(configuration: config)
         }
     }
@@ -190,14 +191,14 @@ public final class TonMainnetClient: Sendable {
                     throw TonAPIError.invalidResponse
                 }
                 if http.statusCode == 429 && attempt < retries {
-                    try? await Task.sleep(nanoseconds: 450_000_000)
+                    try? await Task.sleep(nanoseconds: 250_000_000)
                     continue
                 }
                 return (data, http)
             } catch {
                 lastError = error
                 if attempt < retries {
-                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    try? await Task.sleep(nanoseconds: 200_000_000)
                 }
             }
         }
@@ -322,6 +323,16 @@ public final class TonMainnetClient: Sendable {
     }
 
     private func fetchMasterchainSeqno() async throws -> Int? {
+        // 1. Primary: TonAPI v2 /blockchain/masterchain-head
+        let apiURL = tonAPIBase.appendingPathComponent("blockchain/masterchain-head")
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: apiURL), retries: 0),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let seqno = json["seqno"] as? Int {
+            return seqno
+        }
+
+        // 2. Fallback: TonCenter v2 /getMasterchainInfo
         let url = tonCenterBase.appendingPathComponent("getMasterchainInfo")
         let (data, http) = try await dataWithRetry(for: URLRequest(url: url))
         guard (200...299).contains(http.statusCode),
@@ -365,14 +376,6 @@ public final class TonMainnetClient: Sendable {
     }
 
     private func fetchJettonBalances(address: String) async throws -> (UInt64, Int, UInt64, Int, UInt64, Int) {
-        let url = tonAPIBase.appendingPathComponent("accounts/\(address)/jettons")
-        let (data, http) = try await dataWithRetry(for: URLRequest(url: url))
-        guard (200...299).contains(http.statusCode),
-              let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let balances = json["balances"] as? [[String: Any]] else {
-            return (0, 9, 0, 6, 0, 9)
-        }
-
         let gramRawMaster = try? TonAddress(string: Self.gramJettonMaster).rawString
         let usdtRawMaster = try? TonAddress(string: Self.usdtJettonMaster).rawString
         let notRawMaster = try? TonAddress(string: Self.notJettonMaster).rawString
@@ -381,19 +384,49 @@ public final class TonMainnetClient: Sendable {
         var usdt: (UInt64, Int) = (0, 6)
         var not: (UInt64, Int) = (0, 9)
 
-        for item in balances {
-            guard let jetton = item["jetton"] as? [String: Any],
-                  let masterAddr = jetton["address"] as? String else { continue }
-            let symbol = (jetton["symbol"] as? String)?.uppercased()
-            let rawVal = UInt64((item["balance"] as? String) ?? "0") ?? 0
-            let decimals = (jetton["decimals"] as? Int) ?? 9
+        let url = tonAPIBase.appendingPathComponent("accounts/\(address)/jettons")
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: url)),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let balances = json["balances"] as? [[String: Any]] {
+            for item in balances {
+                guard let jetton = item["jetton"] as? [String: Any],
+                      let masterAddr = jetton["address"] as? String else { continue }
+                let symbol = (jetton["symbol"] as? String)?.uppercased()
+                let rawVal = UInt64((item["balance"] as? String) ?? "0") ?? 0
+                let decimals = (jetton["decimals"] as? Int) ?? 9
 
-            if masterAddr == gramRawMaster || masterAddr == Self.gramJettonMaster || symbol == "GRAM" || symbol == "GRM" {
-                gram = (rawVal, decimals)
-            } else if masterAddr == usdtRawMaster || masterAddr == Self.usdtJettonMaster || symbol == "USDT" || symbol == "USD₮" {
-                usdt = (rawVal, decimals)
-            } else if masterAddr == notRawMaster || masterAddr == Self.notJettonMaster || symbol == "NOT" {
-                not = (rawVal, decimals)
+                if masterAddr == gramRawMaster || masterAddr == Self.gramJettonMaster || symbol == "GRAM" || symbol == "GRM" {
+                    gram = (rawVal, decimals)
+                } else if masterAddr == usdtRawMaster || masterAddr == Self.usdtJettonMaster || symbol == "USDT" || symbol == "USD₮" {
+                    usdt = (rawVal, decimals)
+                } else if masterAddr == notRawMaster || masterAddr == Self.notJettonMaster || symbol == "NOT" {
+                    not = (rawVal, decimals)
+                }
+            }
+            return (gram.0, gram.1, usdt.0, usdt.1, not.0, not.1)
+        }
+
+        // Fallback: TonCenter v3 /jetton/wallets
+        var v3Comp = URLComponents(url: tonCenterV3Base.appendingPathComponent("jetton/wallets"), resolvingAgainstBaseURL: false)!
+        v3Comp.queryItems = [
+            URLQueryItem(name: "owner_address", value: address),
+            URLQueryItem(name: "limit", value: "50")
+        ]
+        if let (data, http) = try? await dataWithRetry(for: URLRequest(url: v3Comp.url!)),
+           (200...299).contains(http.statusCode),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let wallets = json["jetton_wallets"] as? [[String: Any]] {
+            for w in wallets {
+                guard let masterAddr = w["jetton"] as? String else { continue }
+                let rawVal = UInt64((w["balance"] as? String) ?? "0") ?? 0
+                if masterAddr == gramRawMaster || masterAddr == Self.gramJettonMaster {
+                    gram = (rawVal, 9)
+                } else if masterAddr == usdtRawMaster || masterAddr == Self.usdtJettonMaster {
+                    usdt = (rawVal, 6)
+                } else if masterAddr == notRawMaster || masterAddr == Self.notJettonMaster {
+                    not = (rawVal, 9)
+                }
             }
         }
         return (gram.0, gram.1, usdt.0, usdt.1, not.0, not.1)

@@ -235,7 +235,7 @@ public struct UnionTabView<Tab: Hashable, Content: View, TabItemContent: View>: 
             GeometryReader { geometry in
                 InteractiveSegmentedControl(
                     size: geometry.size,
-                    barTint: .gray.opacity(0.08),
+                    barTint: .gray.opacity(0.035),
                     selectedIndex: Binding(
                         get: { selectedIndex },
                         set: { newIndex in
@@ -292,6 +292,7 @@ public struct UnionTabView<Tab: Hashable, Content: View, TabItemContent: View>: 
         }
         .padding(UnionTabBarMetrics.padding)
         .glassEffect(barGlass, in: .capsule)
+        .opacity(0.92)
         .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .global)
         } action: { frame in
@@ -332,6 +333,7 @@ public struct UnionTabView<Tab: Hashable, Content: View, TabItemContent: View>: 
             }
         }
         .frame(maxWidth: CGFloat(tabs.count) * 86)
+        .background(.ultraThinMaterial.opacity(0.45), in: Capsule())
         .clipShape(Capsule())
         .allowsHitTesting(false)
         .padding(4)

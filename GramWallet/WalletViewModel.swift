@@ -29,6 +29,7 @@ final class WalletViewModel: ObservableObject {
     @Published var showWalletReveal = false
     @Published var pendingTonConnect: TonConnectRequest?
     @Published var pendingTransfer: PendingTransferRequest?
+    @Published var isBrowserOpen = false
     @Published var errorMessage: String?
     @Published var statusBanner: String?
 
@@ -161,11 +162,11 @@ final class WalletViewModel: ObservableObject {
                 return false
             }
             let nanotons = UInt64((amount * 1_000_000_000.0).rounded())
-            let seqno = overview?.seqno ?? 0
+            let freshSeqno = (try? await client.fetchSeqno(address: friendlyAddress)) ?? overview?.seqno ?? 0
             let boc = try wallet.createTransferBOC(
                 to: dest,
                 amountNanotons: nanotons,
-                seqno: seqno,
+                seqno: freshSeqno,
                 comment: comment,
                 bounce: destinationText.trimmingCharacters(in: .whitespaces).hasPrefix("EQ")
             )
@@ -182,7 +183,14 @@ final class WalletViewModel: ObservableObject {
     func handleIncomingURL(_ url: URL) {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         let scheme = (components.scheme ?? "").lowercased()
-        let items = components.queryItems ?? []
+        var items = components.queryItems ?? []
+
+        // Also parse query parameters if they are placed inside the URL fragment (#?v=2&...)
+        if items.isEmpty, let fragment = components.fragment,
+           let fragComps = URLComponents(string: "https://dummy.local?\(fragment.trimmingCharacters(in: CharacterSet(charactersIn: "?")))"),
+           let fragItems = fragComps.queryItems {
+            items = fragItems
+        }
 
         if scheme == "ton" {
             // ton://transfer/<address>?amount=<nanotons>&text=<comment>
@@ -191,7 +199,15 @@ final class WalletViewModel: ObservableObject {
             let amountStr = rawAmount.map { String(format: "%.4f", Double($0) / 1_000_000_000.0) } ?? ""
             let comment = items.first(where: { $0.name == "text" })?.value ?? ""
             pendingTransfer = PendingTransferRequest(destination: dest, amount: amountStr, comment: comment)
-        } else if scheme == "tc" || scheme == "tonconnect" || scheme == "gllit" || (items.contains(where: { $0.name == "v" }) && items.contains(where: { $0.name == "id" })) {
+        } else if scheme == "tc"
+                    || scheme == "tonconnect"
+                    || scheme == "gllit"
+                    || scheme.hasSuffix("-tc")
+                    || scheme == "tonkeeper"
+                    || scheme == "mytonwallet"
+                    || scheme == "tonhub"
+                    || url.absoluteString.lowercased().contains("ton-connect")
+                    || (items.contains(where: { $0.name == "v" }) && items.contains(where: { $0.name == "id" })) {
             // tc://?v=2&id=<clientId>&r=<json>
             guard let clientId = items.first(where: { $0.name == "id" })?.value, !clientId.isEmpty else { return }
             var manifestURL = ""
@@ -229,6 +245,22 @@ final class WalletViewModel: ObservableObject {
                 }
             }
         }
+    }
+
+    func executeJSTransaction(messages: [TonConnectDAppTxMessage], validUntil: UInt32) async throws -> String {
+        guard let wallet else {
+            throw NSError(domain: "com.gllit.wallet", code: -1, userInfo: [NSLocalizedDescriptionKey: "Кошелёк не найден"])
+        }
+        isSending = true
+        defer { isSending = false }
+        let bocB64 = try await tonConnect.executeDAppTransaction(
+            wallet: wallet,
+            client: client,
+            messages: messages,
+            validUntil: validUntil
+        )
+        Task { await refresh() }
+        return bocB64
     }
 
     func approveTonConnect(_ request: TonConnectRequest) {

@@ -127,11 +127,11 @@ struct BrowserView: View {
                                 }
                             }
                             .buttonStyle(AppIconPressStyle())
-                            .scaleEffect(appsAppeared ? 1.0 : 0.72)
+                            .scaleEffect(appsAppeared ? 1.0 : 0.78)
                             .opacity(appsAppeared ? 1.0 : 0.0)
-                            .offset(y: appsAppeared ? 0 : 18)
+                            .offset(y: appsAppeared ? 0 : 14)
                             .animation(
-                                .spring(response: 0.45, dampingFraction: 0.72).delay(Double(idx) * 0.055),
+                                .spring(response: 0.34, dampingFraction: 0.78).delay(Double(idx) * 0.035),
                                 value: appsAppeared
                             )
                         }
@@ -217,6 +217,21 @@ private struct AppIconPressStyle: ButtonStyle {
 
 // MARK: - Rock-solid In-App dApp WebView with TON Connect JS Bridge
 
+private struct JSConnectRequest: Identifiable {
+    let id: String // reqId
+    let dAppName: String
+    let dAppURL: String
+    let domain: String
+    let tonProofPayload: String?
+}
+
+private struct JSTxRequest: Identifiable {
+    let id: String // reqId
+    let dAppName: String
+    let validUntil: UInt32
+    let messages: [TonConnectDAppTxMessage]
+}
+
 private struct DAppWebViewContainer: View {
     let initialURL: URL
     @EnvironmentObject var viewModel: WalletViewModel
@@ -225,19 +240,42 @@ private struct DAppWebViewContainer: View {
     @State private var currentURL: URL
     @State private var pageTitle = ""
     @State private var canGoBack = false
+    @State private var loadProgress: Double = 0
     @State private var webViewRef: WKWebView?
+    @State private var pendingJSConnect: JSConnectRequest?
+    @State private var pendingJSTx: JSTxRequest?
+    @State private var isExecutingJSTx = false
+    @State private var jsErrorText: String?
+    @State private var isAppeared = false
 
     init(initialURL: URL) {
         self.initialURL = initialURL
         _currentURL = State(initialValue: initialURL)
     }
 
+    private var screenBg: Color {
+        colorScheme == .dark ? Color.black : Color(.systemGroupedBackground)
+    }
+
+    private var rowBg: Color {
+        colorScheme == .dark ? Color(white: 0.08) : Color.white
+    }
+
+    private func closeWithAnimation() {
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.88)) {
+            isAppeared = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            dismiss()
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            // Fixed, non-floating top bar
+            // Translucent top bar
             HStack(spacing: 12) {
                 Button {
-                    dismiss()
+                    closeWithAnimation()
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .bold))
@@ -289,9 +327,16 @@ private struct DAppWebViewContainer: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(colorScheme == .dark ? Color(white: 0.06) : Color(.systemBackground))
+            .background(.ultraThinMaterial)
 
-            Divider()
+            if loadProgress > 0.01 && loadProgress < 0.99 {
+                ProgressView(value: loadProgress)
+                    .progressViewStyle(.linear)
+                    .tint(.blue)
+                    .frame(height: 2)
+            } else {
+                Divider()
+            }
 
             TONWebView(
                 url: initialURL,
@@ -302,13 +347,379 @@ private struct DAppWebViewContainer: View {
                     canGoBack = webViewRef?.canGoBack ?? false
                 },
                 onTitleChange: { pageTitle = $0 },
+                onProgressChange: { loadProgress = $0 },
                 onTonConnectURL: { tcURL in
                     viewModel.handleIncomingURL(tcURL)
+                },
+                onJSConnect: { req in
+                    pendingJSConnect = req
+                },
+                onJSSendTransaction: { tx in
+                    pendingJSTx = tx
                 }
             )
             .ignoresSafeArea(edges: .bottom)
         }
         .background(colorScheme == .dark ? Color.black : Color(.systemBackground))
+        .scaleEffect(isAppeared ? 1.0 : 0.94)
+        .opacity(isAppeared ? 1.0 : 0.0)
+        .onAppear {
+            viewModel.isBrowserOpen = true
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
+                isAppeared = true
+            }
+        }
+        .onDisappear {
+            viewModel.isBrowserOpen = false
+        }
+        // In-page JS Bridge Connect sheet (Fragment, Getgems, etc.)
+        .sheet(item: $pendingJSConnect) { req in
+            NavigationStack {
+                VStack(spacing: 22) {
+                    Spacer()
+                    Image("gllit_symbol")
+                        .resizable()
+                        .renderingMode(.template)
+                        .scaledToFit()
+                        .foregroundStyle(.primary)
+                        .frame(width: 68, height: 68)
+
+                    VStack(spacing: 6) {
+                        Text("Подключить к \(req.dAppName)?")
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .multilineTextAlignment(.center)
+                        Text(req.dAppURL)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+
+                    VStack(spacing: 6) {
+                        Text("Кошелёк: \(viewModel.activeWalletName)")
+                            .font(.subheadline.weight(.semibold))
+                        Text(viewModel.friendlyAddress)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
+                    .background(rowBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.horizontal, 24)
+
+                    Spacer()
+
+                    Button {
+                        approveJSConnect(req)
+                    } label: {
+                        Text("Подключить кошелёк")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(colorScheme == .dark ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                }
+                .background(screenBg.ignoresSafeArea())
+                .navigationTitle("TON Connect")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Отмена") {
+                            rejectJSConnect(req)
+                        }
+                    }
+                }
+            }
+        }
+        // In-page JS Bridge SendTransaction sheet
+        .sheet(item: $pendingJSTx) { tx in
+            NavigationStack {
+                VStack(spacing: 18) {
+                    Image(systemName: "signature")
+                        .font(.system(size: 40, weight: .semibold))
+                        .foregroundStyle(.blue)
+                        .padding(.top, 24)
+
+                    Text("Подтвердить транзакцию")
+                        .font(.system(.title2, design: .rounded, weight: .bold))
+                    Text("Запрос от \(tx.dAppName)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(tx.messages) { msg in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(format: "%.4f TON", Double(msg.amountNanotons) / 1_000_000_000.0))
+                                    .font(.headline.monospacedDigit())
+                                Text(msg.address)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(rowBg)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                    }
+                    .padding(.horizontal, 20)
+
+                    if let jsErrorText {
+                        Text(jsErrorText)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .padding(.horizontal, 20)
+                    }
+
+                    Spacer()
+
+                    Button {
+                        approveJSTx(tx)
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isExecutingJSTx {
+                                ProgressView()
+                                    .tint(colorScheme == .dark ? .black : .white)
+                            }
+                            Text(isExecutingJSTx ? "Отправка..." : "Подписать и отправить")
+                        }
+                        .font(.system(.headline, design: .rounded))
+                        .foregroundStyle(colorScheme == .dark ? .black : .white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                    }
+                    .disabled(isExecutingJSTx)
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                }
+                .background(screenBg.ignoresSafeArea())
+                .navigationTitle("dApp Запрос")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Отклонить") {
+                            rejectJSTx(tx)
+                        }
+                    }
+                }
+            }
+        }
+        // Deep-link / Universal-link TON Connect & Transfer sheets when triggered inside Browser
+        .sheet(item: $viewModel.pendingTonConnect) { req in
+            NavigationStack {
+                VStack(spacing: 22) {
+                    Spacer()
+                    Image("gllit_symbol")
+                        .resizable()
+                        .renderingMode(.template)
+                        .scaledToFit()
+                        .foregroundStyle(.primary)
+                        .frame(width: 68, height: 68)
+
+                    VStack(spacing: 6) {
+                        Text("Подключить к \(req.dAppName)?")
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .multilineTextAlignment(.center)
+                        Text(req.dAppURL)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+
+                    VStack(spacing: 6) {
+                        Text("Кошелёк: \(viewModel.activeWalletName)")
+                            .font(.subheadline.weight(.semibold))
+                        Text(viewModel.friendlyAddress)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
+                    .background(rowBg)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.horizontal, 24)
+
+                    Spacer()
+
+                    Button {
+                        viewModel.approveTonConnect(req)
+                    } label: {
+                        Text("Подключить кошелёк")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(colorScheme == .dark ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                }
+                .background(screenBg.ignoresSafeArea())
+                .navigationTitle("TON Connect")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Отмена") { viewModel.pendingTonConnect = nil }
+                    }
+                }
+            }
+        }
+        .sheet(item: Binding(
+            get: { viewModel.tonConnect.pendingDAppTx },
+            set: { viewModel.tonConnect.pendingDAppTx = $0 }
+        )) { dappTx in
+            NavigationStack {
+                VStack(spacing: 18) {
+                    Image(systemName: "signature")
+                        .font(.system(size: 40, weight: .semibold))
+                        .foregroundStyle(.blue)
+                        .padding(.top, 24)
+
+                    Text("Подтвердить транзакцию")
+                        .font(.system(.title2, design: .rounded, weight: .bold))
+                    Text("Запрос от \(dappTx.session.dAppName)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(dappTx.messages) { msg in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(format: "%.4f TON", Double(msg.amountNanotons) / 1_000_000_000.0))
+                                    .font(.headline.monospacedDigit())
+                                Text(msg.address)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(rowBg)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                    }
+                    .padding(.horizontal, 20)
+
+                    Spacer()
+
+                    Button {
+                        viewModel.approveDAppTransaction()
+                    } label: {
+                        Text("Подписать и отправить")
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(colorScheme == .dark ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                    }
+                    .buttonStyle(LiquidGlassPillButtonStyle(prominent: true))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+                }
+                .background(screenBg.ignoresSafeArea())
+                .navigationTitle("dApp Запрос")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Отклонить") { viewModel.rejectDAppTransaction() }
+                    }
+                }
+            }
+        }
+        .sheet(item: $viewModel.pendingTransfer) { req in
+            SendView(
+                initialDestination: req.destination,
+                initialAmount: req.amount,
+                initialComment: req.comment
+            )
+        }
+    }
+
+    private func approveJSConnect(_ req: JSConnectRequest) {
+        guard let wallet = viewModel.wallet else {
+            rejectJSConnect(req)
+            return
+        }
+        do {
+            let responseObj = try viewModel.tonConnect.buildConnectResponse(
+                wallet: wallet,
+                domain: req.domain,
+                tonProofPayload: req.tonProofPayload
+            )
+            let data = try JSONSerialization.data(withJSONObject: responseObj)
+            let jsonString = String(data: data, encoding: .utf8) ?? "{}"
+            viewModel.tonConnect.registerLocalSession(
+                id: "js-\(req.domain)",
+                dAppName: req.dAppName,
+                dAppURL: req.dAppURL
+            )
+            pendingJSConnect = nil
+            webViewRef?.evaluateJavaScript("window.__gllitTCResolve(\(jsLiteral(req.id)), \(jsonString));")
+        } catch {
+            rejectJSConnect(req)
+        }
+    }
+
+    private func rejectJSConnect(_ req: JSConnectRequest) {
+        pendingJSConnect = nil
+        let errObj: [String: Any] = [
+            "event": "connect_error",
+            "id": Int64(Date().timeIntervalSince1970 * 1000),
+            "payload": ["code": 300, "message": "User declined the connection"]
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: errObj),
+           let jsonStr = String(data: data, encoding: .utf8) {
+            webViewRef?.evaluateJavaScript("window.__gllitTCResolve(\(jsLiteral(req.id)), \(jsonStr));")
+        }
+    }
+
+    private func approveJSTx(_ tx: JSTxRequest) {
+        jsErrorText = nil
+        isExecutingJSTx = true
+        Task {
+            do {
+                let bocB64 = try await viewModel.executeJSTransaction(messages: tx.messages, validUntil: tx.validUntil)
+                let reply: [String: Any] = ["id": tx.id, "result": bocB64]
+                let data = try JSONSerialization.data(withJSONObject: reply)
+                let jsonStr = String(data: data, encoding: .utf8) ?? "{}"
+                isExecutingJSTx = false
+                pendingJSTx = nil
+                webViewRef?.evaluateJavaScript("window.__gllitTCResolve(\(jsLiteral(tx.id)), \(jsonStr));")
+            } catch {
+                isExecutingJSTx = false
+                jsErrorText = error.localizedDescription
+            }
+        }
+    }
+
+    private func rejectJSTx(_ tx: JSTxRequest) {
+        pendingJSTx = nil
+        jsErrorText = nil
+        let reply: [String: Any] = [
+            "id": tx.id,
+            "error": ["code": 300, "message": "User rejected the transaction"]
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: reply),
+           let jsonStr = String(data: data, encoding: .utf8) {
+            webViewRef?.evaluateJavaScript("window.__gllitTCResolve(\(jsLiteral(tx.id)), \(jsonStr));")
+        }
+    }
+
+    private func jsLiteral(_ s: String) -> String {
+        let escaped = s
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "'", with: "\\'")
+        return "'\(escaped)'"
     }
 }
 
@@ -318,7 +729,10 @@ private struct TONWebView: UIViewRepresentable {
     let onWebViewReady: (WKWebView) -> Void
     let onURLChange: (URL) -> Void
     let onTitleChange: (String) -> Void
+    let onProgressChange: (Double) -> Void
     let onTonConnectURL: (URL) -> Void
+    let onJSConnect: (JSConnectRequest) -> Void
+    let onJSSendTransaction: (JSTxRequest) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -327,6 +741,7 @@ private struct TONWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
+        config.websiteDataStore = .default()
 
         let ucc = WKUserContentController()
         ucc.add(context.coordinator, name: "gllitTonConnect")
@@ -341,6 +756,7 @@ private struct TONWebView: UIViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
+        context.coordinator.observeProgress(of: webView)
         context.coordinator.webView = webView
         DispatchQueue.main.async {
             onWebViewReady(webView)
@@ -380,27 +796,32 @@ private struct TONWebView: UIViewRepresentable {
             publicKey: "\(pubKey)"
           };
           const listeners = new Set();
+          window.__gllitPending = window.__gllitPending || {};
           window.__gllitTCResolve = function(reqId, resultObj) {
             if (window.__gllitPending && window.__gllitPending[reqId]) {
-              window.__gllitPending[reqId](resultObj);
+              const resolver = window.__gllitPending[reqId];
               delete window.__gllitPending[reqId];
+              resolver(resultObj);
             }
           };
-          window.__gllitPending = {};
           const bridge = {
             deviceInfo: deviceInfo,
             walletInfo: walletInfo,
             protocolVersion: 2,
             isWalletBrowser: true,
-            connect: async function(protocolVersion, message) {
-              return {
-                event: "connect",
-                id: Date.now(),
-                payload: {
-                  device: deviceInfo,
-                  items: [tonAddrItem]
-                }
-              };
+            connect: function(protocolVersion, message) {
+              const reqId = "conn_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+              return new Promise((resolve) => {
+                window.__gllitPending[reqId] = resolve;
+                window.webkit.messageHandlers.gllitTonConnect.postMessage({
+                  type: "connect",
+                  id: reqId,
+                  origin: window.location.origin || "",
+                  host: window.location.host || "",
+                  title: document.title || "",
+                  payload: message || {}
+                });
+              });
             },
             restoreConnection: async function() {
               return {
@@ -412,13 +833,15 @@ private struct TONWebView: UIViewRepresentable {
                 }
               };
             },
-            send: async function(message) {
+            send: function(message) {
               const reqId = String(message && message.id ? message.id : Date.now());
               return new Promise((resolve) => {
                 window.__gllitPending[reqId] = resolve;
                 window.webkit.messageHandlers.gllitTonConnect.postMessage({
                   type: "send",
                   id: reqId,
+                  host: window.location.host || "",
+                  title: document.title || "",
                   payload: message
                 });
               });
@@ -428,12 +851,12 @@ private struct TONWebView: UIViewRepresentable {
               return function() { listeners.delete(cb); };
             }
           };
-          // Expose under GLLIT Wallet & standard injected wallet browser keys so dApps detect us immediately
           window.gllitwallet = { tonconnect: bridge };
           window.gllitWallet = { tonconnect: bridge };
-          if (!window.tonkeeper) {
-            window.tonkeeper = { tonconnect: bridge };
-          }
+          if (!window.tonkeeper) window.tonkeeper = { tonconnect: bridge };
+          if (!window.mytonwallet) window.mytonwallet = { tonconnect: bridge };
+          if (!window.tonhub) window.tonhub = { tonconnect: bridge };
+          if (!window.openmask) window.openmask = { tonconnect: bridge };
         })();
         """
     }
@@ -441,16 +864,53 @@ private struct TONWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         let parent: TONWebView
         weak var webView: WKWebView?
+        private var progressObservation: NSKeyValueObservation?
 
         init(_ parent: TONWebView) {
             self.parent = parent
         }
 
+        func observeProgress(of webView: WKWebView) {
+            progressObservation = webView.observe(\.estimatedProgress, options: [.new]) { [weak self] view, _ in
+                DispatchQueue.main.async {
+                    self?.parent.onProgressChange(view.estimatedProgress)
+                }
+            }
+        }
+
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any],
                   let type = body["type"] as? String,
-                  type == "send",
-                  let reqId = body["id"] as? String,
+                  let reqId = body["id"] as? String else { return }
+
+            let host = (body["host"] as? String) ?? webView?.url?.host ?? "ton.org"
+            let origin = (body["origin"] as? String) ?? webView?.url?.absoluteString ?? "https://\(host)"
+            let pageTitle = (body["title"] as? String) ?? ""
+
+            if type == "connect" {
+                let payload = body["payload"] as? [String: Any]
+                let manifestURL = (payload?["manifestUrl"] as? String) ?? origin
+                var proofPayload: String? = nil
+                if let items = payload?["items"] as? [[String: Any]] {
+                    for item in items where (item["name"] as? String) == "ton_proof" {
+                        proofPayload = item["payload"] as? String
+                    }
+                }
+                let dAppName = pageTitle.isEmpty ? (host.isEmpty ? "TON dApp" : host) : pageTitle
+                let req = JSConnectRequest(
+                    id: reqId,
+                    dAppName: dAppName,
+                    dAppURL: manifestURL.isEmpty ? origin : manifestURL,
+                    domain: host,
+                    tonProofPayload: proofPayload
+                )
+                DispatchQueue.main.async {
+                    self.parent.onJSConnect(req)
+                }
+                return
+            }
+
+            guard type == "send",
                   let payload = body["payload"] as? [String: Any],
                   let method = payload["method"] as? String else { return }
 
@@ -465,19 +925,31 @@ private struct TONWebView: UIViewRepresentable {
                let first = params.first,
                let pData = first.data(using: .utf8),
                let txJson = try? JSONSerialization.jsonObject(with: pData) as? [String: Any],
-               let msgs = txJson["messages"] as? [[String: Any]],
-               let firstMsg = msgs.first,
-               let addr = firstMsg["address"] as? String,
-               let amtStr = firstMsg["amount"] as? String,
-               let amtNano = UInt64(amtStr) {
-                let tonAmount = String(format: "%.4f", Double(amtNano) / 1_000_000_000.0)
-                if let transferURL = URL(string: "ton://transfer/\(addr)?amount=\(amtNano)") {
+               let msgs = txJson["messages"] as? [[String: Any]] {
+                let validUntil = UInt32((txJson["valid_until"] as? Int) ?? Int(Date().timeIntervalSince1970) + 300)
+                let parsed: [TonConnectDAppTxMessage] = msgs.compactMap { m in
+                    guard let addr = m["address"] as? String,
+                          let amtStr = m["amount"] as? String,
+                          let amt = UInt64(amtStr) else { return nil }
+                    return TonConnectDAppTxMessage(
+                        address: addr,
+                        amountNanotons: amt,
+                        payloadBase64: m["payload"] as? String,
+                        stateInitBase64: m["stateInit"] as? String
+                    )
+                }
+                if !parsed.isEmpty {
+                    let dAppName = pageTitle.isEmpty ? host : pageTitle
+                    let txReq = JSTxRequest(
+                        id: reqId,
+                        dAppName: dAppName,
+                        validUntil: validUntil,
+                        messages: parsed
+                    )
                     DispatchQueue.main.async {
-                        self.parent.onTonConnectURL(transferURL)
+                        self.parent.onJSSendTransaction(txReq)
                     }
                 }
-                let js = "window.__gllitTCResolve('\(reqId)', { id: '\(reqId)', error: { code: 300, message: 'Confirmed in GLLIT Wallet: \(tonAmount) GRAM' } });"
-                webView?.evaluateJavaScript(js)
             }
         }
 
@@ -523,7 +995,15 @@ private struct TONWebView: UIViewRepresentable {
         private func handleSpecialURL(_ url: URL) -> Bool {
             let scheme = (url.scheme ?? "").lowercased()
             let abs = url.absoluteString.lowercased()
-            if scheme == "tc" || scheme == "tonconnect" || scheme == "gllit" || scheme == "ton" || abs.contains("ton-connect?") {
+            if scheme == "tc"
+                || scheme == "tonconnect"
+                || scheme == "gllit"
+                || scheme == "ton"
+                || scheme.hasSuffix("-tc")
+                || scheme == "tonkeeper"
+                || scheme == "mytonwallet"
+                || scheme == "tonhub"
+                || abs.contains("ton-connect") {
                 DispatchQueue.main.async {
                     self.parent.onTonConnectURL(url)
                 }
