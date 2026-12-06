@@ -230,8 +230,6 @@ struct SwapView: View {
                             RoundedRectangle(cornerRadius: 26, style: .continuous)
                                 .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.70), lineWidth: 0.8)
                         )
-                        .scaleEffect(appeared ? 1.0 : 0.95)
-                        .opacity(appeared ? 1.0 : 0.0)
 
                         // Quick Percentage Chips
                         HStack(spacing: 10) {
@@ -252,8 +250,6 @@ struct SwapView: View {
                                 .buttonStyle(TrueGlassCapsuleButtonStyle())
                             }
                         }
-                        .offset(y: appeared ? 0 : 10)
-                        .opacity(appeared ? 1.0 : 0.0)
 
                         // Live Route & Quote Details
                         if let quote {

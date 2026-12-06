@@ -449,6 +449,7 @@ struct DashboardView: View {
                 .padding(.bottom, 16)
             }
             .background(screenBg.ignoresSafeArea())
+            .contentMargins(.bottom, 96, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
                 withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
@@ -526,6 +527,7 @@ struct DashboardView: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(10)
             .scrollContentBackground(.hidden)
+            .contentMargins(.bottom, 96, for: .scrollContent)
             .background(screenBg.ignoresSafeArea())
             .navigationTitle("История")
             .navigationBarTitleDisplayMode(.large)
@@ -832,6 +834,7 @@ struct DashboardView: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(10)
             .scrollContentBackground(.hidden)
+            .contentMargins(.bottom, 104, for: .scrollContent)
             .background(screenBg.ignoresSafeArea())
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.large)

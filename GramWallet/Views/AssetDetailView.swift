@@ -57,91 +57,86 @@ struct AssetDetailView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
-                    // Asset Hero Glass Card + Live Price Chart
-                    VStack(spacing: 14) {
-                        HStack(spacing: 12) {
-                            Image(asset.imageName)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 48, height: 48)
-                                .clipShape(Circle())
-                                .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
+                    // Asset Hero Glass Card + Live Price Chart (iOS 26 Liquid Glass)
+                    assetGlassCard(cornerRadius: 26) {
+                        VStack(spacing: 14) {
+                            HStack(spacing: 12) {
+                                Image(asset.imageName)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 48, height: 48)
+                                    .clipShape(Circle())
+                                    .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(asset.name)
-                                    .font(.system(.title3, design: .rounded, weight: .bold))
-                                Text("\(String(format: "%.\(asset.decimals)f", asset.amount)) \(asset.symbol)  ·  \(String(format: "$%.2f", asset.amount * asset.rate.usdPrice))")
-                                    .font(.system(.caption, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            Spacer()
-
-                            if let diff = asset.rate.diff24h, !diff.isEmpty {
-                                HStack(spacing: 3) {
-                                    Image(systemName: diff.hasPrefix("-") ? "arrow.down.right" : "arrow.up.right")
-                                        .font(.system(size: 10, weight: .bold))
-                                    Text(diff)
-                                        .font(.caption2.weight(.bold).monospacedDigit())
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(asset.name)
+                                        .font(.system(.title3, design: .rounded, weight: .bold))
+                                    Text("\(String(format: "%.\(asset.decimals)f", asset.amount)) \(asset.symbol)  ·  \(String(format: "$%.2f", asset.amount * asset.rate.usdPrice))")
+                                        .font(.system(.caption, design: .rounded).monospacedDigit())
+                                        .foregroundStyle(.secondary)
                                 }
-                                .foregroundStyle(trendColor)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .background(trendColor.opacity(0.14))
-                                .clipShape(Capsule())
-                            }
-                        }
 
-                        // Current / Scrubbed Price
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(displayedPrice < 0.01 ? String(format: "$%.5f", displayedPrice) : String(format: "$%.3f", displayedPrice))
-                                .font(.system(size: 32, weight: .bold, design: .rounded).monospacedDigit())
-                                .contentTransition(.numericText())
-                            Spacer()
-                            // Timeframe Picker
-                            HStack(spacing: 4) {
-                                ForEach(["24Ч", "7Д", "30Д"].indices, id: \.self) { idx in
-                                    let label = ["24Ч", "7Д", "30Д"][idx]
-                                    Button {
-                                        if hapticsEnabled {
-                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                        }
-                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                            selectedRange = idx
-                                        }
-                                        Task { await loadChart() }
-                                    } label: {
-                                        Text(label)
-                                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                                            .foregroundStyle(selectedRange == idx ? .primary : .secondary)
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 5)
-                                            .background(selectedRange == idx ? Color.primary.opacity(0.10) : Color.clear)
-                                            .clipShape(Capsule())
+                                Spacer()
+
+                                if let diff = asset.rate.diff24h, !diff.isEmpty {
+                                    HStack(spacing: 3) {
+                                        Image(systemName: diff.hasPrefix("-") ? "arrow.down.right" : "arrow.up.right")
+                                            .font(.system(size: 10, weight: .bold))
+                                        Text(diff)
+                                            .font(.caption2.weight(.bold).monospacedDigit())
                                     }
-                                    .buttonStyle(.plain)
+                                    .foregroundStyle(trendColor)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .background(trendColor.opacity(0.14))
+                                    .clipShape(Capsule())
                                 }
                             }
-                        }
 
-                        // Interactive Sparkline Chart
-                        InteractiveSparklineChart(
-                            points: chartPoints,
-                            lineColor: trendColor,
-                            progress: chartProgress,
-                            scrubbedIndex: $scrubbedIndex
-                        )
-                        .frame(height: 140)
-                        .padding(.top, 4)
+                            // Current / Scrubbed Price
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(displayedPrice < 0.01 ? String(format: "$%.5f", displayedPrice) : String(format: "$%.3f", displayedPrice))
+                                    .font(.system(size: 32, weight: .bold, design: .rounded).monospacedDigit())
+                                    .contentTransition(.numericText())
+                                Spacer()
+                                // Timeframe Picker
+                                HStack(spacing: 4) {
+                                    ForEach(["24Ч", "7Д", "30Д"].indices, id: \.self) { idx in
+                                        let label = ["24Ч", "7Д", "30Д"][idx]
+                                        Button {
+                                            if hapticsEnabled {
+                                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                            }
+                                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                                selectedRange = idx
+                                            }
+                                            Task { await loadChart() }
+                                        } label: {
+                                            Text(label)
+                                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                                .foregroundStyle(selectedRange == idx ? .primary : .secondary)
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 5)
+                                                .background(selectedRange == idx ? Color.primary.opacity(0.10) : Color.clear)
+                                                .clipShape(Capsule())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+
+                            // Interactive Sparkline Chart
+                            InteractiveSparklineChart(
+                                points: chartPoints,
+                                lineColor: trendColor,
+                                progress: chartProgress,
+                                scrubbedIndex: $scrubbedIndex
+                            )
+                            .frame(height: 140)
+                            .padding(.top, 4)
+                        }
+                        .padding(18)
                     }
-                    .padding(18)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
-                    )
-                    .scaleEffect(appeared ? 1.0 : 0.96)
-                    .opacity(appeared ? 1.0 : 0.0)
 
                     // Stretched-Oval Liquid Glass Action Buttons (Отправить, Получить, Купить)
                     HStack(spacing: 16) {
@@ -167,54 +162,49 @@ struct AssetDetailView: View {
                     .offset(y: appeared ? 0 : 12)
                     .opacity(appeared ? 1.0 : 0.0)
 
-                    // Network & Contract Info (Frosted Glass)
-                    VStack(spacing: 0) {
-                        HStack {
-                            Text("Сеть")
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text("TON Mainnet")
-                                .fontWeight(.medium)
-                        }
-                        .font(.subheadline)
-                        .padding(16)
-
-                        if let contract = asset.contractAddress {
-                            Divider()
-                            Button {
-                                UIPasteboard.general.string = contract
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    copiedContract = true
-                                }
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                                    copiedContract = false
-                                }
-                            } label: {
-                                HStack {
-                                    Text("Смарт-контракт")
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                    Text(copiedContract ? "Скопировано!" : "\(contract.prefix(6))...\(contract.suffix(6))")
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(copiedContract ? .green : .primary)
-                                    Image(systemName: copiedContract ? "checkmark" : "doc.on.doc")
-                                        .font(.caption)
-                                        .foregroundStyle(copiedContract ? .green : .secondary)
-                                }
-                                .font(.subheadline)
-                                .padding(16)
+                    // Network & Contract Info (iOS 26 Liquid Glass)
+                    assetGlassCard(cornerRadius: 22) {
+                        VStack(spacing: 0) {
+                            HStack {
+                                Text("Сеть")
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text("TON Mainnet")
+                                    .fontWeight(.medium)
                             }
-                            .buttonStyle(.plain)
+                            .font(.subheadline)
+                            .padding(16)
+
+                            if let contract = asset.contractAddress {
+                                Divider()
+                                Button {
+                                    UIPasteboard.general.string = contract
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                        copiedContract = true
+                                    }
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                        copiedContract = false
+                                    }
+                                } label: {
+                                    HStack {
+                                        Text("Смарт-контракт")
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        Text(copiedContract ? "Скопировано!" : "\(contract.prefix(6))...\(contract.suffix(6))")
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle(copiedContract ? .green : .primary)
+                                        Image(systemName: copiedContract ? "checkmark" : "doc.on.doc")
+                                            .font(.caption)
+                                            .foregroundStyle(copiedContract ? .green : .secondary)
+                                    }
+                                    .font(.subheadline)
+                                    .padding(16)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.6), lineWidth: 0.6)
-                    )
-                    .offset(y: appeared ? 0 : 16)
-                    .opacity(appeared ? 1.0 : 0.0)
                 }
                 .padding()
             }
@@ -259,6 +249,30 @@ struct AssetDetailView: View {
                     .environmentObject(viewModel)
             }
         }
+    }
+
+    @ViewBuilder
+    private func assetGlassCard<Content: View>(cornerRadius: CGFloat, @ViewBuilder content: () -> Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content()
+                .glassEffect(.clear, in: .rect(cornerRadius: cornerRadius))
+        } else {
+            content()
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.75)
+                )
+        }
+        #else
+        content()
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.75)
+            )
+        #endif
     }
 
     private func assetActionButton(title: String, icon: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
