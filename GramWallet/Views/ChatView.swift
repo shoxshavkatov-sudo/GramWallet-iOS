@@ -14,6 +14,7 @@ struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     let audioBase64: String?
     let audioDuration: Double?
     let timestamp: TimeInterval
+    var isOnChain: Bool? = nil
 }
 
 struct ChatConversation: Codable, Identifiable, Equatable, Sendable {
@@ -463,6 +464,60 @@ final class ChatService: ObservableObject {
         }
     }
 
+    func syncOnChainMessages(transactions: [TonTransaction], myUsername: String, peerUsername: String) {
+        let cleanPeer = Self.cleanUsername(peerUsername)
+        let cleanMe = Self.cleanUsername(myUsername)
+        let conv = conversations.first(where: { $0.peerUsername == cleanPeer })
+        let peerAddr = (conv?.peerAddress ?? (peerUsername.count >= 48 ? peerUsername : "")).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !peerAddr.isEmpty else { return }
+
+        let peerAddrNorm = (try? TonAddress(string: peerAddr).toString(bounceable: false)) ?? peerAddr
+        let peerRaw = (try? TonAddress(string: peerAddr).rawForm) ?? ""
+
+        for tx in transactions {
+            guard let comment = tx.comment?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !comment.isEmpty else { continue }
+            let cpNorm = (try? TonAddress(string: tx.counterparty).toString(bounceable: false)) ?? tx.counterparty
+            let matches = (cpNorm == peerAddrNorm) || (!peerRaw.isEmpty && tx.rawCounterparty == peerRaw)
+            guard matches else { continue }
+
+            let senderU = tx.isIncoming ? cleanPeer : cleanMe
+            let msg = ChatMessage(
+                id: "ton_\(tx.id)",
+                senderUsername: senderU,
+                senderName: tx.isIncoming ? (conv?.peerDisplayName ?? "@\(cleanPeer)") : "Вы",
+                senderAddress: tx.isIncoming ? peerAddrNorm : nil,
+                senderPubKeyHex: nil,
+                signatureHex: "onchain",
+                text: comment,
+                audioBase64: nil,
+                audioDuration: nil,
+                timestamp: tx.timestamp.timeIntervalSince1970,
+                isOnChain: true
+            )
+            appendMessage(msg, peerUsername: cleanPeer)
+        }
+    }
+
+    func recordLocalOnChainMessage(text: String, myUsername: String, myName: String, peerUsername: String) {
+        let me = Self.cleanUsername(myUsername)
+        let cleanPeer = Self.cleanUsername(peerUsername)
+        let msg = ChatMessage(
+            id: "ton_local_\(UUID().uuidString)",
+            senderUsername: me,
+            senderName: myName,
+            senderAddress: nil,
+            senderPubKeyHex: nil,
+            signatureHex: "onchain",
+            text: text,
+            audioBase64: nil,
+            audioDuration: nil,
+            timestamp: Date().timeIntervalSince1970,
+            isOnChain: true
+        )
+        appendMessage(msg, peerUsername: cleanPeer)
+    }
+
     private func appendMessage(_ msg: ChatMessage, peerUsername: String) {
         if let idx = conversations.firstIndex(where: { $0.peerUsername == peerUsername }) {
             if !conversations[idx].messages.contains(where: { $0.id == msg.id }) {
@@ -771,10 +826,12 @@ private struct ChatThreadView: View {
     @ObservedObject private var voice = VoiceAudioManager.shared
     @AppStorage("chatUsername") private var chatUsername = ""
     @AppStorage("profileName") private var profileName = "GLLIT User"
+    @AppStorage("chatOnChainMode") private var onChainMode = true
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @State private var messageText = ""
     @State private var showSendTON = false
+    @State private var onChainError: String?
 
     private var conversation: ChatConversation? {
         chatService.conversations.first(where: { $0.peerUsername == peerUsername })
@@ -835,7 +892,7 @@ private struct ChatThreadView: View {
 
                 Spacer()
 
-                VStack(spacing: 1) {
+                VStack(spacing: 3) {
                     HStack(spacing: 4) {
                         Text(peerName)
                             .font(.system(size: 16, weight: .semibold, design: .rounded))
@@ -845,9 +902,16 @@ private struct ChatThreadView: View {
                             VerifiedBadge()
                         }
                     }
-                    Text("в сети · TON")
-                        .font(.system(size: 11, design: .rounded))
-                        .foregroundStyle(.secondary)
+                    Button {
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                            onChainMode.toggle()
+                        }
+                    } label: {
+                        Text(onChainMode ? "⛓ TON Блокчейн (~0.004 TON)" : "⚡️ Бесплатно (0 TON)")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundStyle(onChainMode ? .blue : .secondary)
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 Spacer()
@@ -959,8 +1023,28 @@ private struct ChatThreadView: View {
         } message: {
             Text(voice.recordingError ?? "")
         }
+        .alert("TON Блокчейн", isPresented: Binding(
+            get: { onChainError != nil },
+            set: { if !$0 { onChainError = nil } }
+        )) {
+            Button("ОК", role: .cancel) { onChainError = nil }
+            Button("Переключить на 0 TON") {
+                onChainMode = false
+                onChainError = nil
+            }
+        } message: {
+            Text(onChainError ?? "")
+        }
         .onAppear {
             chatService.startPolling(myUsername: chatUsername, peerUsername: peerUsername)
+            Task {
+                await viewModel.refresh()
+                chatService.syncOnChainMessages(
+                    transactions: viewModel.overview?.transactions ?? [],
+                    myUsername: chatUsername,
+                    peerUsername: peerUsername
+                )
+            }
         }
         .onDisappear {
             chatService.stopPolling()
@@ -986,6 +1070,11 @@ private struct ChatThreadView: View {
                             .foregroundStyle(.primary)
 
                         HStack(spacing: 2) {
+                            if msg.isOnChain == true {
+                                Image(systemName: "link")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(.blue)
+                            }
                             Text(timeStr)
                                 .font(.system(size: 11, design: .rounded).monospacedDigit())
                                 .foregroundStyle(.secondary)
@@ -1094,10 +1183,34 @@ private struct ChatThreadView: View {
     }
 
     private func sendCurrentMessage() {
-        let textToSend = messageText
-        guard !textToSend.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let textToSend = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !textToSend.isEmpty else { return }
         messageText = ""
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+
+        if onChainMode {
+            let destAddr = (conversation?.peerAddress ?? (peerUsername.count >= 48 ? peerUsername : ""))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !destAddr.isEmpty else {
+                onChainError = "У собеседника @\(peerUsername) ещё не привязан TON-адрес. Попросите его указать @username в профиле или переключитесь в бесплатный режим 0 TON."
+                return
+            }
+            Task {
+                let ok = await viewModel.sendTON(to: destAddr, amountText: "0.000000001", comment: String(textToSend.prefix(120)))
+                if ok {
+                    chatService.recordLocalOnChainMessage(
+                        text: textToSend,
+                        myUsername: chatUsername,
+                        myName: profileName,
+                        peerUsername: peerUsername
+                    )
+                } else {
+                    onChainError = viewModel.errorMessage ?? "Не удалось отправить сообщение в блокчейн TON. Проверьте баланс (~0.004 TON)."
+                }
+            }
+            return
+        }
+
         Task {
             await chatService.sendMessage(
                 text: textToSend,
