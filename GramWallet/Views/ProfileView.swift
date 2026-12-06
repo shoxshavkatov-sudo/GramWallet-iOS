@@ -1,104 +1,76 @@
-import CoreImage.CIFilterBuiltins
 import PhotosUI
 import SwiftUI
 
-enum ProfileAuraColor: String, CaseIterable, Identifiable {
-    case blue = "Синий"
-    case emerald = "Изумруд"
-    case purple = "Фиолет"
-    case gold = "Золото"
-    case neon = "Неон"
-
-    var id: String { rawValue }
-
-    var colors: [Color] {
-        switch self {
-        case .blue: return [.blue, .cyan]
-        case .emerald: return [.green, .mint]
-        case .purple: return [.purple, .pink]
-        case .gold: return [.orange, .yellow]
-        case .neon: return [.cyan, .purple]
-        }
-    }
-}
-
 struct ProfileView: View {
     @EnvironmentObject var viewModel: WalletViewModel
-    @EnvironmentObject var lockManager: AppLockManager
     @Binding var avatarImage: UIImage?
     let onSaveAvatar: (UIImage) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage("profileName") private var profileName = "Мой профиль"
-    @AppStorage("profileBio") private var profileBio = "@gllit_member"
-    @AppStorage("profileAura") private var profileAuraRaw = ProfileAuraColor.blue.rawValue
+    @AppStorage("profileName") private var profileName = "GLLIT User"
+    @AppStorage("chatUsername") private var chatUsername = ""
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var showEditName = false
-    @State private var showEditBio = false
+    @State private var showEditUsername = false
     @State private var draftName = ""
-    @State private var draftBio = ""
-    @State private var auraPulse = false
-    @State private var copiedAddress = false
-
-    private let context = CIContext()
-    private let qrFilter = CIFilter.qrCodeGenerator()
-
-    private var aura: ProfileAuraColor {
-        ProfileAuraColor(rawValue: profileAuraRaw) ?? .blue
-    }
+    @State private var draftUsername = ""
+    @State private var copiedLink = false
 
     private var screenBg: Color {
         colorScheme == .dark ? .black : Color(.systemGroupedBackground)
     }
 
+    private var cleanUsername: String {
+        ChatService.cleanUsername(chatUsername)
+    }
+
     var body: some View {
-        ZStack {
-            screenBg.ignoresSafeArea()
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 18) {
+                // Sleek Telegram / Apple-style Cover Header
+                ZStack(alignment: .bottom) {
+                    LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [Color(red: 0.08, green: 0.16, blue: 0.34), Color(red: 0.05, green: 0.07, blue: 0.14), Color.black]
+                            : [Color(red: 0.24, green: 0.56, blue: 0.98), Color(red: 0.16, green: 0.36, blue: 0.85)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .frame(height: 185)
+                    .overlay(
+                        RadialGradient(
+                            colors: [Color.white.opacity(0.20), Color.clear],
+                            center: .topTrailing,
+                            startRadius: 10,
+                            endRadius: 200
+                        )
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
 
-            // Ambient aura glow at top
-            RadialGradient(
-                colors: [
-                    aura.colors[0].opacity(colorScheme == .dark ? 0.24 : 0.12),
-                    aura.colors[1].opacity(colorScheme == .dark ? 0.10 : 0.05),
-                    Color.clear
-                ],
-                center: .top,
-                startRadius: 20,
-                endRadius: 360
-            )
-            .ignoresSafeArea()
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 18) {
-                    // 1. Hero Avatar + Name + @tag
-                    VStack(spacing: 12) {
+                    VStack(spacing: 10) {
                         PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                            ZStack {
-                                Circle()
-                                    .strokeBorder(
-                                        LinearGradient(colors: aura.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                                        lineWidth: 3.5
-                                    )
-                                    .frame(width: 108, height: 108)
-                                    .scaleEffect(auraPulse ? 1.04 : 0.98)
-
+                            ZStack(alignment: .bottomTrailing) {
                                 if let avatarImage {
                                     Image(uiImage: avatarImage)
                                         .resizable()
                                         .scaledToFill()
                                         .frame(width: 96, height: 96)
                                         .clipShape(Circle())
+                                        .overlay(Circle().stroke(Color.white, lineWidth: 3))
+                                        .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
                                 } else {
                                     Circle()
-                                        .fill(LinearGradient(colors: aura.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .fill(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
                                         .frame(width: 96, height: 96)
                                         .overlay(
                                             Text(String(profileName.prefix(1)).uppercased())
                                                 .font(.system(size: 40, weight: .bold, design: .rounded))
                                                 .foregroundStyle(.white)
                                         )
+                                        .overlay(Circle().stroke(Color.white, lineWidth: 3))
+                                        .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
                                 }
 
                                 Image(systemName: "camera.fill")
@@ -108,199 +80,150 @@ struct ProfileView: View {
                                     .background(Color.black.opacity(0.8))
                                     .clipShape(Circle())
                                     .overlay(Circle().stroke(Color.white, lineWidth: 2))
-                                    .offset(x: 34, y: 34)
                             }
                         }
                         .buttonStyle(.plain)
+                    }
+                    .offset(y: 44)
+                }
+                .padding(.bottom, 42)
 
-                        VStack(spacing: 4) {
-                            Button {
-                                draftName = profileName
-                                showEditName = true
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(profileName)
-                                        .font(.system(size: 24, weight: .bold, design: .rounded))
-                                        .foregroundStyle(.primary)
-                                    Image(systemName: "pencil")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .buttonStyle(.plain)
-
-                            Button {
-                                draftBio = profileBio
-                                showEditBio = true
-                            } label: {
-                                Text(profileBio)
-                                    .font(.system(.subheadline, design: .rounded, weight: .medium))
-                                    .foregroundStyle(aura.colors[0])
-                            }
-                            .buttonStyle(.plain)
+                // Name & @username
+                VStack(spacing: 6) {
+                    Button {
+                        draftName = profileName
+                        showEditName = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(profileName)
+                                .font(.system(size: 24, weight: .bold, design: .rounded))
+                                .foregroundStyle(.primary)
+                            Image(systemName: "pencil")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
-                    .padding(.top, 8)
+                    .buttonStyle(.plain)
 
-                    // 2. Aura Color Selector
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("ЦВЕТ АУРЫ ПРОФИЛЯ")
-                            .font(.system(.caption2, design: .rounded, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 4)
+                    Button {
+                        draftUsername = cleanUsername
+                        showEditUsername = true
+                    } label: {
+                        Text(cleanUsername.isEmpty ? "Указать @username" : "@\(cleanUsername)")
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(.blue)
+                    }
+                    .buttonStyle(.plain)
+                }
 
-                        HStack(spacing: 12) {
-                            ForEach(ProfileAuraColor.allCases) { item in
-                                Button {
-                                    if hapticsEnabled {
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    }
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
-                                        profileAuraRaw = item.rawValue
-                                    }
-                                } label: {
-                                    VStack(spacing: 5) {
-                                        Circle()
-                                            .fill(LinearGradient(colors: item.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                                            .frame(width: 34, height: 34)
-                                            .overlay(
-                                                Circle()
-                                                    .stroke(Color.white, lineWidth: profileAuraRaw == item.rawValue ? 2.5 : 0)
-                                            )
-                                            .scaleEffect(profileAuraRaw == item.rawValue ? 1.12 : 1.0)
-                                        Text(item.rawValue)
-                                            .font(.system(size: 10, weight: .medium, design: .rounded))
-                                            .foregroundStyle(profileAuraRaw == item.rawValue ? .primary : .secondary)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.plain)
-                            }
+                // Profile Settings Card
+                VStack(spacing: 0) {
+                    Button {
+                        draftName = profileName
+                        showEditName = true
+                    } label: {
+                        HStack {
+                            Label("Имя", systemImage: "person.fill")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(profileName)
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
-                        .padding(14)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
-                        )
+                        .padding(16)
                     }
+                    .buttonStyle(.plain)
 
-                    // 3. Stats Strip
-                    HStack(spacing: 10) {
-                        statTile(value: "\(viewModel.wallets.count)", label: "Кошельков")
-                        statTile(value: "\(viewModel.tonConnect.sessions.count)", label: "dApp")
-                        statTile(value: viewModel.walletVersion.shortBadge, label: "Контракт")
-                        statTile(value: String(format: "$%.0f", viewModel.overview?.totalUSDValue ?? 0), label: "Баланс")
-                    }
+                    Divider().padding(.leading, 48)
 
-                    // 4. Collectible Badges
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("ДОСТИЖЕНИЯ GLLIT")
-                            .font(.system(.caption2, design: .rounded, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 4)
-
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                            badgeCard(
-                                icon: "bolt.fill",
-                                color: .blue,
-                                title: "Пионер W5",
-                                unlocked: viewModel.walletVersion == .w5
-                            )
-                            badgeCard(
-                                icon: "link.circle.fill",
-                                color: .green,
-                                title: "dApp Explorer",
-                                unlocked: !viewModel.tonConnect.sessions.isEmpty
-                            )
-                            badgeCard(
-                                icon: "sparkles",
-                                color: .purple,
-                                title: "NFT Холдер",
-                                unlocked: !viewModel.nfts.isEmpty
-                            )
-                            badgeCard(
-                                icon: "lock.shield.fill",
-                                color: .orange,
-                                title: "Кибер-сейф",
-                                unlocked: lockManager.pinEnabled || lockManager.requireAuthForTransactions
-                            )
+                    Button {
+                        draftUsername = cleanUsername
+                        showEditUsername = true
+                    } label: {
+                        HStack {
+                            Label("Юзернейм", systemImage: "at")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(cleanUsername.isEmpty ? "Не задан" : "@\(cleanUsername)")
+                                .foregroundStyle(cleanUsername.isEmpty ? .secondary : .blue)
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
+                        .padding(16)
                     }
+                    .buttonStyle(.plain)
+                }
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
+                )
 
-                    // 5. Shareable GLLIT ID Card with QR
-                    VStack(spacing: 14) {
+                // Shareable Chat Link
+                if !cleanUsername.isEmpty {
+                    let link = ChatService.shareLink(for: cleanUsername)
+                    VStack(spacing: 12) {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("ВИЗИТКА GLLIT ID")
+                                Text("ССЫЛКА НА ВАШ ЧАТ")
                                     .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .foregroundStyle(.secondary)
-                                Text(profileName)
-                                    .font(.system(.headline, design: .rounded, weight: .bold))
-                                Text("\(viewModel.friendlyAddress.prefix(8))...\(viewModel.friendlyAddress.suffix(6))")
+                                Text(link)
                                     .font(.caption.monospaced())
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.primary)
                             }
                             Spacer()
-                            if let qr = generateQRCode(from: viewModel.friendlyAddress) {
-                                Image(uiImage: qr)
-                                    .interpolation(.none)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 72, height: 72)
-                                    .padding(6)
-                                    .background(Color.white)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            }
                         }
 
                         HStack(spacing: 10) {
                             Button {
-                                UIPasteboard.general.string = viewModel.friendlyAddress
+                                UIPasteboard.general.string = link
                                 withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
-                                    copiedAddress = true
+                                    copiedLink = true
                                 }
-                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                if hapticsEnabled {
+                                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                }
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                                    copiedAddress = false
+                                    copiedLink = false
                                 }
                             } label: {
-                                Label(copiedAddress ? "Скопировано!" : "Копировать", systemImage: copiedAddress ? "checkmark" : "doc.on.doc")
+                                Label(copiedLink ? "Скопировано!" : "Копировать", systemImage: copiedLink ? "checkmark" : "doc.on.doc")
                                     .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                                    .foregroundStyle(copiedAddress ? .green : .primary)
+                                    .foregroundStyle(copiedLink ? .green : .primary)
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 44)
+                                    .frame(height: 46)
                             }
-                            .buttonStyle(TrueGlassCapsuleButtonStyle(tint: copiedAddress ? .green : .clear))
+                            .buttonStyle(TrueGlassCapsuleButtonStyle(tint: copiedLink ? .green : .clear))
 
-                            ShareLink(item: viewModel.friendlyAddress) {
+                            ShareLink(item: link) {
                                 Label("Поделиться", systemImage: "square.and.arrow.up")
                                     .font(.system(.subheadline, design: .rounded, weight: .semibold))
                                     .foregroundStyle(.primary)
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 44)
+                                    .frame(height: 46)
                             }
-                            .buttonStyle(TrueGlassCapsuleButtonStyle(tint: aura.colors[0]))
+                            .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
                         }
                     }
                     .padding(16)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.70), lineWidth: 0.8)
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
                     )
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 100)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 100)
         }
+        .background(screenBg.ignoresSafeArea())
         .navigationTitle("Профиль")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
-                auraPulse = true
-            }
-        }
         .onChange(of: selectedPhotoItem) { _, newItem in
             guard let newItem else { return }
             Task {
@@ -319,72 +242,39 @@ struct ProfileView: View {
             TextField("Ваше имя", text: $draftName)
             Button("Сохранить") {
                 let clean = draftName.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !clean.isEmpty { profileName = clean }
+                if !clean.isEmpty {
+                    profileName = clean
+                    if !cleanUsername.isEmpty {
+                        Task {
+                            await ChatService.shared.publishProfile(
+                                username: cleanUsername,
+                                displayName: clean,
+                                address: viewModel.friendlyAddress
+                            )
+                        }
+                    }
+                }
             }
             Button("Отмена", role: .cancel) {}
         }
-        .alert("Тег / Статус", isPresented: $showEditBio) {
-            TextField("@username или статус", text: $draftBio)
+        .alert("Юзернейм для чата", isPresented: $showEditUsername) {
+            TextField("например: shox", text: $draftUsername)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
             Button("Сохранить") {
-                let clean = draftBio.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !clean.isEmpty { profileBio = clean }
+                let clean = ChatService.cleanUsername(draftUsername)
+                if !clean.isEmpty {
+                    chatUsername = clean
+                    Task {
+                        await ChatService.shared.publishProfile(
+                            username: clean,
+                            displayName: profileName,
+                            address: viewModel.friendlyAddress
+                        )
+                    }
+                }
             }
             Button("Отмена", role: .cancel) {}
         }
-    }
-
-    private func statTile(value: String, label: String) -> some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
-                .lineLimit(1)
-            Text(label)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.6), lineWidth: 0.6)
-        )
-    }
-
-    private func badgeCard(icon: String, color: Color, title: String, unlocked: Bool) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(unlocked ? .white : .secondary)
-                .frame(width: 34, height: 34)
-                .background(unlocked ? color : Color.primary.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(unlocked ? .primary : .secondary)
-                    .lineLimit(1)
-                Text(unlocked ? "Открыто" : "Закрыто")
-                    .font(.system(size: 10, design: .rounded))
-                    .foregroundStyle(unlocked ? color : .secondary)
-            }
-            Spacer()
-        }
-        .padding(12)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.6), lineWidth: 0.6)
-        )
-        .opacity(unlocked ? 1.0 : 0.65)
-    }
-
-    private func generateQRCode(from string: String) -> UIImage? {
-        qrFilter.message = Data(string.utf8)
-        guard let outputImage = qrFilter.outputImage else { return nil }
-        let scaled = outputImage.transformed(by: CGAffineTransform(scaleX: 6, y: 6))
-        guard let cgimg = context.createCGImage(scaled, from: scaled.extent) else { return nil }
-        return UIImage(cgImage: cgimg)
     }
 }

@@ -45,6 +45,7 @@ struct DashboardView: View {
     @State private var showSwap = false
     @State private var showSeed = false
     @State private var showSetPin = false
+    @State private var showChat = false
     @State private var selectedLegal: LegalSheetItem?
     @State private var showAddSeedBackup = false
     @State private var showImportWallet = false
@@ -153,6 +154,15 @@ struct DashboardView: View {
             LockScreenView(lockManager: lockManager, isSettingNewPin: true) { pin in
                 lockManager.setPin(pin)
             }
+        }
+        .sheet(isPresented: $showChat) {
+            ChatView()
+        }
+        .sheet(item: Binding(
+            get: { viewModel.pendingChatUsername.map { IdentifiableString(value: $0) } },
+            set: { if $0 == nil { viewModel.pendingChatUsername = nil } }
+        )) { item in
+            ChatView(initialPeerUsername: item.value)
         }
         .sheet(item: $selectedAsset) { asset in
             AssetDetailView(
@@ -290,6 +300,15 @@ struct DashboardView: View {
                         }
 
                         Spacer()
+
+                        Button {
+                            showChat = true
+                        } label: {
+                            Image(systemName: "bubble.left.and.bubble.right.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
 
                         Button {
                             withAnimation(.easeInOut(duration: 0.25)) {
@@ -645,45 +664,32 @@ struct DashboardView: View {
                             saveAvatarToDisk(img)
                         }
                     } label: {
-                        let aura = ProfileAuraColor(rawValue: UserDefaults.standard.string(forKey: "profileAura") ?? "Синий") ?? .blue
-                        let bio = UserDefaults.standard.string(forKey: "profileBio") ?? "@gllit_member"
+                        let chatUser = ChatService.cleanUsername(UserDefaults.standard.string(forKey: "chatUsername") ?? "")
                         HStack(spacing: 14) {
-                            ZStack {
+                            if let avatarImage {
+                                Image(uiImage: avatarImage)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 56, height: 56)
+                                    .clipShape(Circle())
+                            } else {
                                 Circle()
-                                    .strokeBorder(
-                                        LinearGradient(colors: aura.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                                        lineWidth: 2.2
+                                    .fill(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .frame(width: 56, height: 56)
+                                    .overlay(
+                                        Text(String(profileName.prefix(1)).uppercased())
+                                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                                            .foregroundStyle(.white)
                                     )
-                                    .frame(width: 62, height: 62)
-
-                                if let avatarImage {
-                                    Image(uiImage: avatarImage)
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(width: 54, height: 54)
-                                        .clipShape(Circle())
-                                } else {
-                                    Circle()
-                                        .fill(LinearGradient(colors: aura.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        .frame(width: 54, height: 54)
-                                        .overlay(
-                                            Text(String(profileName.prefix(1)).uppercased())
-                                                .font(.system(size: 22, weight: .bold, design: .rounded))
-                                                .foregroundStyle(.white)
-                                        )
-                                }
                             }
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(profileName)
                                     .font(.system(.headline, design: .rounded, weight: .bold))
                                     .foregroundStyle(.primary)
-                                Text("\(bio) · GLLIT ID")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(aura.colors[0])
-                                Text(shortAddress(viewModel.friendlyAddress))
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(.secondary)
+                                Text(chatUser.isEmpty ? "Настроить @username" : "@\(chatUser)")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.blue)
                             }
                         }
                         .padding(.vertical, 4)
@@ -1641,6 +1647,11 @@ private struct WalletsManagementView: View {
             }
         }
     }
+}
+
+private struct IdentifiableString: Identifiable {
+    let value: String
+    var id: String { value }
 }
 
 private struct TelegramRowPressStyle: ButtonStyle {

@@ -31,6 +31,7 @@ final class WalletViewModel: ObservableObject {
     @Published var showWalletReveal = false
     @Published var pendingTonConnect: TonConnectRequest?
     @Published var pendingTransfer: PendingTransferRequest?
+    @Published var pendingChatUsername: String?
     @Published var isBrowserOpen = false
     @Published var errorMessage: String?
     @Published var statusBanner: String?
@@ -296,6 +297,14 @@ final class WalletViewModel: ObservableObject {
            let fragComps = URLComponents(string: "https://dummy.local?\(fragment.trimmingCharacters(in: CharacterSet(charactersIn: "?")))"),
            let fragItems = fragComps.queryItems {
             items = fragItems
+        }
+
+        if scheme == "gllit" && (url.host?.lowercased() == "chat" || url.path.lowercased().hasPrefix("/chat")) {
+            let candidate = url.lastPathComponent.replacingOccurrences(of: "@", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !candidate.isEmpty && candidate.lowercased() != "chat" {
+                pendingChatUsername = candidate.lowercased()
+                return
+            }
         }
 
         if scheme == "ton" {
