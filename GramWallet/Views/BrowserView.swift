@@ -1,13 +1,12 @@
+import GramCore
 import SwiftUI
 import WebKit
 
 struct DAppDirectoryItem: Identifiable {
     let id: String
     let name: String
-    let subtitle: String
     let urlString: String
-    let iconName: String
-    let accentColor: Color
+    let imageName: String
 }
 
 struct BrowserView: View {
@@ -17,31 +16,32 @@ struct BrowserView: View {
     @State private var activeURL: URL?
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
-    private let featuredApps: [DAppDirectoryItem] = [
+    private let apps: [DAppDirectoryItem] = [
         DAppDirectoryItem(
             id: "fragment",
             name: "Fragment",
-            subtitle: "Telegram юзернеймы, +888 номера и Stars",
             urlString: "https://fragment.com",
-            iconName: "at.circle.fill",
-            accentColor: .blue
+            imageName: "fragment_logo"
         ),
         DAppDirectoryItem(
             id: "getgems",
             name: "Getgems",
-            subtitle: "Главный NFT-маркетплейс сети TON",
             urlString: "https://getgems.io",
-            iconName: "diamond.fill",
-            accentColor: .cyan
+            imageName: "getgems_logo"
         ),
         DAppDirectoryItem(
             id: "tonviewer",
             name: "Tonviewer",
-            subtitle: "Обозреватель блоков и транзакций TON",
             urlString: "https://tonviewer.com",
-            iconName: "magnifyingglass.circle.fill",
-            accentColor: .indigo
+            imageName: "tonviewer_logo"
         )
+    ]
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 16),
+        GridItem(.flexible(), spacing: 16),
+        GridItem(.flexible(), spacing: 16),
+        GridItem(.flexible(), spacing: 16)
     ]
 
     private var screenBg: Color {
@@ -55,12 +55,12 @@ struct BrowserView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    // Address bar
+                VStack(alignment: .leading, spacing: 22) {
+                    // Search / URL bar
                     HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass")
                             .foregroundStyle(.secondary)
-                        TextField("Введите URL сайта или dApp...", text: $urlInput)
+                        TextField("Поиск или URL сайта", text: $urlInput)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
@@ -83,61 +83,39 @@ struct BrowserView: View {
                     .background(cardBg)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                    // Featured TON Apps
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("ПРИЛОЖЕНИЯ TON")
-                            .font(.system(.footnote, design: .rounded, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 4)
-
-                        VStack(spacing: 10) {
-                            ForEach(featuredApps) { app in
-                                Button {
-                                    if hapticsEnabled {
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    }
-                                    if let url = URL(string: app.urlString) {
-                                        activeURL = url
-                                    }
-                                } label: {
-                                    HStack(spacing: 14) {
-                                        ZStack {
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .fill(app.accentColor.opacity(0.15))
-                                                .frame(width: 48, height: 48)
-                                            Image(systemName: app.iconName)
-                                                .font(.system(size: 22, weight: .semibold))
-                                                .foregroundStyle(app.accentColor)
-                                        }
-
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(app.name)
-                                                .font(.system(.headline, design: .rounded))
-                                                .foregroundStyle(.primary)
-                                            Text(app.subtitle)
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(2)
-                                        }
-
-                                        Spacer()
-
-                                        Text("Открыть")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.primary)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 6)
-                                            .background(Color.primary.opacity(0.07))
-                                            .clipShape(Capsule())
-                                    }
-                                    .padding(14)
-                                    .background(cardBg)
-                                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    // iPhone Home-Screen Style App Icons Grid
+                    LazyVGrid(columns: columns, spacing: 20) {
+                        ForEach(apps) { app in
+                            Button {
+                                if hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 }
-                                .buttonStyle(.plain)
+                                if let url = URL(string: app.urlString) {
+                                    activeURL = url
+                                }
+                            } label: {
+                                VStack(spacing: 7) {
+                                    Image(app.imageName)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 64, height: 64)
+                                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                                        )
+                                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.10), radius: 8, y: 4)
+
+                                    Text(app.name)
+                                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                }
                             }
+                            .buttonStyle(.plain)
                         }
                     }
+                    .padding(.top, 4)
 
                     // Active TON Connect sessions
                     if !viewModel.tonConnect.sessions.isEmpty {
@@ -204,12 +182,17 @@ extension URL: @retroactive Identifiable {
     public var id: String { absoluteString }
 }
 
+// MARK: - Rock-solid In-App dApp WebView with TON Connect JS Bridge
+
 private struct DAppWebViewContainer: View {
     let initialURL: URL
     @EnvironmentObject var viewModel: WalletViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var currentURL: URL
-    @State private var pageTitle = "dApp"
+    @State private var pageTitle = ""
+    @State private var canGoBack = false
+    @State private var webViewRef: WKWebView?
 
     init(initialURL: URL) {
         self.initialURL = initialURL
@@ -217,38 +200,89 @@ private struct DAppWebViewContainer: View {
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            // Fixed, non-floating top bar
+            HStack(spacing: 12) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 32, height: 32)
+                        .background(Color.primary.opacity(0.08))
+                        .clipShape(Circle())
+                }
+
+                if canGoBack {
+                    Button {
+                        webViewRef?.goBack()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 30, height: 30)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(pageTitle.isEmpty ? (currentURL.host ?? "dApp") : pageTitle)
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .lineLimit(1)
+                    Text(currentURL.host ?? currentURL.absoluteString)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                Text("W5")
+                    .font(.caption2.weight(.bold).monospaced())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.green.opacity(0.16))
+                    .foregroundStyle(.green)
+                    .clipShape(Capsule())
+
+                Button {
+                    webViewRef?.reload()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 32, height: 32)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(colorScheme == .dark ? Color(white: 0.06) : Color(.systemBackground))
+
+            Divider()
+
             TONWebView(
                 url: initialURL,
-                onURLChange: { currentURL = $0 },
+                wallet: viewModel.wallet,
+                onWebViewReady: { webViewRef = $0 },
+                onURLChange: {
+                    currentURL = $0
+                    canGoBack = webViewRef?.canGoBack ?? false
+                },
                 onTitleChange: { pageTitle = $0 },
                 onTonConnectURL: { tcURL in
                     viewModel.handleIncomingURL(tcURL)
                 }
             )
             .ignoresSafeArea(edges: .bottom)
-            .navigationTitle(pageTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Закрыть") { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Text("W5")
-                        .font(.caption2.weight(.bold).monospaced())
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.green.opacity(0.18))
-                        .foregroundStyle(.green)
-                        .clipShape(Capsule())
-                }
-            }
         }
+        .background(colorScheme == .dark ? Color.black : Color(.systemBackground))
     }
 }
 
 private struct TONWebView: UIViewRepresentable {
     let url: URL
+    let wallet: WalletV5R1?
+    let onWebViewReady: (WKWebView) -> Void
     let onURLChange: (URL) -> Void
     let onTitleChange: (String) -> Void
     let onTonConnectURL: (URL) -> Void
@@ -260,20 +294,158 @@ private struct TONWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
+
+        let ucc = WKUserContentController()
+        ucc.add(context.coordinator, name: "gllitTonConnect")
+
+        if let script = makeTonConnectBridgeScript() {
+            let userScript = WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+            ucc.addUserScript(userScript)
+        }
+        config.userContentController = ucc
+
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
+        context.coordinator.webView = webView
+        DispatchQueue.main.async {
+            onWebViewReady(webView)
+        }
         webView.load(URLRequest(url: url))
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    private func makeTonConnectBridgeScript() -> String? {
+        guard let wallet else { return nil }
+        let rawAddr = wallet.address.rawString
+        let stateInit = (try? wallet.stateInitBOCBase64()) ?? ""
+        let pubKey = wallet.publicKey.map { String(format: "%02x", $0) }.joined()
+
+        return """
+        (function() {
+          const walletInfo = {
+            name: "GLLIT Wallet",
+            app_name: "gllitwallet",
+            version: "1.1",
+            maxProtocolVersion: 2
+          };
+          const deviceInfo = {
+            platform: "iphone",
+            appName: "GLLIT Wallet",
+            appVersion: "1.1",
+            maxProtocolVersion: 2,
+            features: ["SendTransaction", { name: "SendTransaction", maxMessages: 255 }]
+          };
+          const tonAddrItem = {
+            name: "ton_addr",
+            address: "\(rawAddr)",
+            network: "-239",
+            walletStateInit: "\(stateInit)",
+            publicKey: "\(pubKey)"
+          };
+          const listeners = new Set();
+          window.__gllitTCResolve = function(reqId, resultObj) {
+            if (window.__gllitPending && window.__gllitPending[reqId]) {
+              window.__gllitPending[reqId](resultObj);
+              delete window.__gllitPending[reqId];
+            }
+          };
+          window.__gllitPending = {};
+          const bridge = {
+            deviceInfo: deviceInfo,
+            walletInfo: walletInfo,
+            protocolVersion: 2,
+            isWalletBrowser: true,
+            connect: async function(protocolVersion, message) {
+              return {
+                event: "connect",
+                id: Date.now(),
+                payload: {
+                  device: deviceInfo,
+                  items: [tonAddrItem]
+                }
+              };
+            },
+            restoreConnection: async function() {
+              return {
+                event: "connect",
+                id: Date.now(),
+                payload: {
+                  device: deviceInfo,
+                  items: [tonAddrItem]
+                }
+              };
+            },
+            send: async function(message) {
+              const reqId = String(message && message.id ? message.id : Date.now());
+              return new Promise((resolve) => {
+                window.__gllitPending[reqId] = resolve;
+                window.webkit.messageHandlers.gllitTonConnect.postMessage({
+                  type: "send",
+                  id: reqId,
+                  payload: message
+                });
+              });
+            },
+            listen: function(cb) {
+              listeners.add(cb);
+              return function() { listeners.delete(cb); };
+            }
+          };
+          // Expose under GLLIT Wallet & standard injected wallet browser keys so dApps detect us immediately
+          window.gllitwallet = { tonconnect: bridge };
+          window.gllitWallet = { tonconnect: bridge };
+          if (!window.tonkeeper) {
+            window.tonkeeper = { tonconnect: bridge };
+          }
+        })();
+        """
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         let parent: TONWebView
+        weak var webView: WKWebView?
 
         init(_ parent: TONWebView) {
             self.parent = parent
+        }
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let body = message.body as? [String: Any],
+                  let type = body["type"] as? String,
+                  type == "send",
+                  let reqId = body["id"] as? String,
+                  let payload = body["payload"] as? [String: Any],
+                  let method = payload["method"] as? String else { return }
+
+            if method == "disconnect" {
+                let js = "window.__gllitTCResolve('\(reqId)', { id: '\(reqId)', result: {} });"
+                webView?.evaluateJavaScript(js)
+                return
+            }
+
+            if method == "sendTransaction",
+               let params = payload["params"] as? [String],
+               let first = params.first,
+               let pData = first.data(using: .utf8),
+               let txJson = try? JSONSerialization.jsonObject(with: pData) as? [String: Any],
+               let msgs = txJson["messages"] as? [[String: Any]],
+               let firstMsg = msgs.first,
+               let addr = firstMsg["address"] as? String,
+               let amtStr = firstMsg["amount"] as? String,
+               let amtNano = UInt64(amtStr) {
+                let tonAmount = String(format: "%.4f", Double(amtNano) / 1_000_000_000.0)
+                if let transferURL = URL(string: "ton://transfer/\(addr)?amount=\(amtNano)") {
+                    DispatchQueue.main.async {
+                        self.parent.onTonConnectURL(transferURL)
+                    }
+                }
+                let js = "window.__gllitTCResolve('\(reqId)', { id: '\(reqId)', error: { code: 300, message: 'Confirmed in GLLIT Wallet: \(tonAmount) GRAM' } });"
+                webView?.evaluateJavaScript(js)
+            }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -294,16 +466,37 @@ private struct TONWebView: UIViewRepresentable {
                 decisionHandler(.allow)
                 return
             }
+            if handleSpecialURL(url) {
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            createWebViewWith configuration: WKWebViewConfiguration,
+            for navigationAction: WKNavigationAction,
+            windowFeatures: WKWindowFeatures
+        ) -> WKWebView? {
+            if let url = navigationAction.request.url {
+                if !handleSpecialURL(url) {
+                    webView.load(URLRequest(url: url))
+                }
+            }
+            return nil
+        }
+
+        private func handleSpecialURL(_ url: URL) -> Bool {
             let scheme = (url.scheme ?? "").lowercased()
             let abs = url.absoluteString.lowercased()
             if scheme == "tc" || scheme == "tonconnect" || scheme == "gllit" || scheme == "ton" || abs.contains("ton-connect?") {
                 DispatchQueue.main.async {
                     self.parent.onTonConnectURL(url)
                 }
-                decisionHandler(.cancel)
-                return
+                return true
             }
-            decisionHandler(.allow)
+            return false
         }
     }
 }
