@@ -82,12 +82,13 @@ struct DashboardView: View {
             VStack(spacing: 3) {
                 Image(systemName: tab.icon)
                     .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
-                    .scaleEffect(isSelected ? 1.06 : 1.0)
+                    .symbolEffect(.bounce.up, value: isSelected)
+                    .scaleEffect(isSelected ? 1.08 : 1.0)
                 Text(tab.title)
                     .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
             }
             .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-            .animation(.spring(response: 0.3, dampingFraction: 0.72), value: isSelected)
+            .animation(.spring(response: 0.32, dampingFraction: 0.68), value: isSelected)
         }
         .animation(.spring(response: 0.36, dampingFraction: 0.84), value: selectedTab)
         .onChange(of: selectedTab) { _, _ in

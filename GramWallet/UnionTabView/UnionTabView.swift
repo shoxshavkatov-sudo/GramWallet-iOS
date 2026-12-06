@@ -198,7 +198,7 @@ public struct UnionTabView<Tab: Hashable, Content: View, TabItemContent: View>: 
 
     @available(iOS 26, *)
     private var barGlass: Glass {
-        let base: Glass = glassTint.map { .regular.tint($0) } ?? .regular
+        let base: Glass = glassTint.map { .clear.tint($0) } ?? .clear
         return base.interactive()
     }
 
@@ -235,7 +235,7 @@ public struct UnionTabView<Tab: Hashable, Content: View, TabItemContent: View>: 
             GeometryReader { geometry in
                 InteractiveSegmentedControl(
                     size: geometry.size,
-                    barTint: .gray.opacity(0.15),
+                    barTint: .gray.opacity(0.08),
                     selectedIndex: Binding(
                         get: { selectedIndex },
                         set: { newIndex in

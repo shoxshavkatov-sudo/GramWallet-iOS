@@ -14,9 +14,16 @@ struct BrowserView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var urlInput = ""
     @State private var activeURL: URL?
+    @State private var appsAppeared = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     private let apps: [DAppDirectoryItem] = [
+        DAppDirectoryItem(
+            id: "gllit",
+            name: "GLLIT",
+            urlString: "https://t.me/GllitApp?startapp",
+            imageName: "gllit_app_logo"
+        ),
         DAppDirectoryItem(
             id: "fragment",
             name: "Fragment",
@@ -83,14 +90,21 @@ struct BrowserView: View {
                     .background(cardBg)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                    // iPhone Home-Screen Style App Icons Grid
+                    // iPhone Home-Screen Style App Icons Grid with staggered spring entrance
                     LazyVGrid(columns: columns, spacing: 20) {
-                        ForEach(apps) { app in
+                        ForEach(Array(apps.enumerated()), id: \.element.id) { idx, app in
                             Button {
                                 if hapticsEnabled {
                                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 }
-                                if let url = URL(string: app.urlString) {
+                                guard let url = URL(string: app.urlString) else { return }
+                                if url.host == "t.me" {
+                                    UIApplication.shared.open(url) { success in
+                                        if !success {
+                                            activeURL = url
+                                        }
+                                    }
+                                } else {
                                     activeURL = url
                                 }
                             } label: {
@@ -112,10 +126,20 @@ struct BrowserView: View {
                                         .lineLimit(1)
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(AppIconPressStyle())
+                            .scaleEffect(appsAppeared ? 1.0 : 0.72)
+                            .opacity(appsAppeared ? 1.0 : 0.0)
+                            .offset(y: appsAppeared ? 0 : 18)
+                            .animation(
+                                .spring(response: 0.45, dampingFraction: 0.72).delay(Double(idx) * 0.055),
+                                value: appsAppeared
+                            )
                         }
                     }
                     .padding(.top, 4)
+                    .onAppear {
+                        appsAppeared = true
+                    }
 
                     // Active TON Connect sessions
                     if !viewModel.tonConnect.sessions.isEmpty {
@@ -180,6 +204,15 @@ struct BrowserView: View {
 
 extension URL: @retroactive Identifiable {
     public var id: String { absoluteString }
+}
+
+private struct AppIconPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.88 : 1.0)
+            .brightness(configuration.isPressed ? -0.05 : 0)
+            .animation(.spring(response: 0.25, dampingFraction: 0.65), value: configuration.isPressed)
+    }
 }
 
 // MARK: - Rock-solid In-App dApp WebView with TON Connect JS Bridge
