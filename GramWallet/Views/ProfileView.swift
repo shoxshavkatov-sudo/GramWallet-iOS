@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ProfileView: View {
     @EnvironmentObject var viewModel: WalletViewModel
+    @ObservedObject private var chatService = ChatService.shared
     @Binding var avatarImage: UIImage?
     let onSaveAvatar: (UIImage) -> Void
 
@@ -14,6 +15,7 @@ struct ProfileView: View {
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var showEditName = false
     @State private var showEditUsername = false
+    @State private var showAdminPanel = false
     @State private var draftName = ""
     @State private var draftUsername = ""
     @State private var copiedLink = false
@@ -35,6 +37,9 @@ struct ProfileView: View {
                 if !cleanUsername.isEmpty {
                     shareLinkCard
                 }
+                if ChatService.isAdmin(address: viewModel.friendlyAddress) {
+                    adminPanelCard
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -43,6 +48,12 @@ struct ProfileView: View {
         .background(screenBg.ignoresSafeArea())
         .navigationTitle("Профиль")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showAdminPanel) {
+            AdminPanelView(adminAddress: viewModel.friendlyAddress)
+        }
+        .onAppear {
+            Task { await chatService.refreshVerifiedRegistry() }
+        }
         .onChange(of: selectedPhotoItem) { _, newItem in
             guard let newItem else { return }
             Task {
@@ -112,12 +123,9 @@ struct ProfileView: View {
                 Image(uiImage: avatarImage)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 108, height: 108)
+                    .frame(width: 104, height: 104)
                     .clipShape(Circle())
-                    .overlay(
-                        Circle()
-                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.22 : 0.85), lineWidth: 2)
-                    )
+                    .liquidGlassAvatarRing(lineWidth: 5)
                     .shadow(color: .black.opacity(0.20), radius: 18, y: 8)
             } else {
                 Circle()
@@ -128,16 +136,13 @@ struct ProfileView: View {
                             endPoint: .bottomTrailing
                         )
                     )
-                    .frame(width: 108, height: 108)
+                    .frame(width: 104, height: 104)
                     .overlay(
                         Text(String(profileName.prefix(1)).uppercased())
-                            .font(.system(size: 44, weight: .bold, design: .rounded))
+                            .font(.system(size: 42, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
                     )
-                    .overlay(
-                        Circle()
-                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.25 : 0.85), lineWidth: 2)
-                    )
+                    .liquidGlassAvatarRing(lineWidth: 5)
                     .shadow(color: Color.blue.opacity(0.28), radius: 18, y: 8)
             }
 
@@ -182,6 +187,9 @@ struct ProfileView: View {
                     Text(profileName)
                         .font(.system(size: 26, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
+                    if chatService.isVerified(cleanUsername) {
+                        VerifiedBadge()
+                    }
                     Image(systemName: "pencil.circle.fill")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -319,6 +327,37 @@ struct ProfileView: View {
         )
     }
 
+    private var adminPanelCard: some View {
+        Button {
+            showAdminPanel = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.title3)
+                    .foregroundStyle(.blue)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Админ-панель")
+                        .font(.system(.body, design: .rounded, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Text("Выдача галочек верификации юзерам")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(16)
+        }
+        .buttonStyle(.plain)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.blue.opacity(colorScheme == .dark ? 0.35 : 0.45), lineWidth: 0.9)
+        )
+    }
+
     private func publishUpdatedProfile() {
         let clean = cleanUsername
         guard !clean.isEmpty else { return }
@@ -328,6 +367,131 @@ struct ProfileView: View {
                 displayName: profileName,
                 address: viewModel.friendlyAddress
             )
+        }
+    }
+}
+
+struct AdminPanelView: View {
+    let adminAddress: String
+
+    @ObservedObject private var chatService = ChatService.shared
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var targetUsername = ""
+    @State private var isUpdating = false
+
+    private var sortedVerified: [String] {
+        chatService.verifiedUsernames.sorted()
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 10) {
+                        VerifiedBadge()
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Права администратора подтверждены")
+                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            Text(adminAddress)
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section("Выдать галочку по @username") {
+                    HStack(spacing: 10) {
+                        TextField("@username", text: $targetUsername)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button {
+                            grantBadge(to: targetUsername)
+                            targetUsername = ""
+                        } label: {
+                            Text("Выдать")
+                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 7)
+                        }
+                        .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
+                        .disabled(ChatService.cleanUsername(targetUsername).isEmpty || isUpdating)
+                    }
+                }
+
+                if !chatService.conversations.isEmpty {
+                    Section("Из ваших чатов") {
+                        ForEach(chatService.conversations) { conv in
+                            let verified = chatService.isVerified(conv.peerUsername)
+                            HStack {
+                                HStack(spacing: 6) {
+                                    Text("@\(conv.peerUsername)")
+                                        .font(.system(.body, design: .rounded, weight: .medium))
+                                    if verified { VerifiedBadge() }
+                                }
+                                Spacer()
+                                Button(verified ? "Снять" : "Выдать") {
+                                    toggleBadge(for: conv.peerUsername, verified: !verified)
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(verified ? .red : .blue)
+                            }
+                        }
+                    }
+                }
+
+                Section("Верифицированные (\(sortedVerified.count))") {
+                    if sortedVerified.isEmpty {
+                        Text("Пока нет верифицированных пользователей")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(sortedVerified, id: \.self) { uname in
+                            HStack {
+                                HStack(spacing: 6) {
+                                    Text("@\(uname)")
+                                        .font(.system(.body, design: .rounded, weight: .semibold))
+                                    VerifiedBadge()
+                                }
+                                Spacer()
+                                Button("Снять", role: .destructive) {
+                                    toggleBadge(for: uname, verified: false)
+                                }
+                                .font(.caption.weight(.semibold))
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Админ-панель")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Готово") { dismiss() }
+                }
+            }
+            .onAppear {
+                Task { await chatService.refreshVerifiedRegistry() }
+            }
+        }
+    }
+
+    private func grantBadge(to raw: String) {
+        let clean = ChatService.cleanUsername(raw)
+        guard !clean.isEmpty else { return }
+        toggleBadge(for: clean, verified: true)
+    }
+
+    private func toggleBadge(for username: String, verified: Bool) {
+        isUpdating = true
+        Task {
+            await chatService.setVerified(username: username, verified: verified, adminAddress: adminAddress)
+            isUpdating = false
         }
     }
 }

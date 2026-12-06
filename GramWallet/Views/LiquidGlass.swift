@@ -435,6 +435,7 @@ struct TrueGlassCircleButtonStyle: ButtonStyle {
             if #available(iOS 26, *) {
                 configuration.label
                     .frame(width: size, height: size)
+                    .contentShape(Circle())
                     .glassEffect(.clear.interactive(), in: .circle)
             } else {
                 legacyCircle(configuration: configuration, isDark: isDark)
@@ -443,6 +444,7 @@ struct TrueGlassCircleButtonStyle: ButtonStyle {
             legacyCircle(configuration: configuration, isDark: isDark)
             #endif
         }
+        .contentShape(Circle())
         .scaleEffect(configuration.isPressed ? 0.91 : 1.0)
         .animation(.spring(response: 0.25, dampingFraction: 0.68), value: configuration.isPressed)
         .onChange(of: configuration.isPressed) { _, pressed in
@@ -480,6 +482,7 @@ struct TrueGlassCapsuleButtonStyle: ButtonStyle {
             #if compiler(>=6.2)
             if #available(iOS 26, *) {
                 configuration.label
+                    .contentShape(Capsule())
                     .glassEffect(
                         tint == .clear ? .clear.interactive() : .clear.tint(tint).interactive(),
                         in: .capsule
@@ -491,6 +494,7 @@ struct TrueGlassCapsuleButtonStyle: ButtonStyle {
             legacyCapsule(configuration: configuration, isDark: isDark)
             #endif
         }
+        .contentShape(Capsule())
         .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
         .transaction { tx in
             // Only animate press scale, never initial layout/width
@@ -928,5 +932,59 @@ struct SparkleBurstView: View {
 private extension Comparable {
     func clamped(to range: ClosedRange<Self>) -> Self {
         min(max(self, range.lowerBound), range.upperBound)
+    }
+}
+
+/// Telegram-style verified checkmark badge.
+struct VerifiedBadge: View {
+    var body: some View {
+        Image(systemName: "checkmark.seal.fill")
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [Color(red: 0.22, green: 0.62, blue: 1.0), Color.cyan],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+    }
+}
+
+extension View {
+    /// Liquid Glass specular ring over/around an avatar circle.
+    func liquidGlassAvatarRing(lineWidth: CGFloat = 3.5) -> some View {
+        self
+            .padding(lineWidth)
+            .background {
+                #if compiler(>=6.2)
+                if #available(iOS 26, *) {
+                    Circle()
+                        .fill(Color.clear)
+                        .glassEffect(.clear, in: .circle)
+                } else {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                }
+                #else
+                Circle()
+                    .fill(.ultraThinMaterial)
+                #endif
+            }
+            .overlay(
+                Circle()
+                    .strokeBorder(
+                        LinearGradient(
+                            stops: [
+                                .init(color: Color.white.opacity(0.90), location: 0.0),
+                                .init(color: Color.cyan.opacity(0.35), location: 0.35),
+                                .init(color: Color.white.opacity(0.18), location: 0.70),
+                                .init(color: Color.white.opacity(0.65), location: 1.0)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.5
+                    )
+            )
     }
 }

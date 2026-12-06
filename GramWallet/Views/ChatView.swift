@@ -46,6 +46,7 @@ final class VoiceAudioManager: NSObject, ObservableObject, AVAudioPlayerDelegate
     @Published var isRecording = false
     @Published var recordingSeconds: TimeInterval = 0
     @Published var playingMessageId: String?
+    @Published var recordingError: String?
 
     private var recorder: AVAudioRecorder?
     private var player: AVAudioPlayer?
@@ -53,36 +54,45 @@ final class VoiceAudioManager: NSObject, ObservableObject, AVAudioPlayerDelegate
     private var timer: Timer?
 
     func startRecording() {
-        let session = AVAudioSession.sharedInstance()
-        session.requestRecordPermission { [weak self] granted in
-            Task { @MainActor in
-                guard granted, let self else { return }
-                do {
-                    try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-                    try session.setActive(true)
-                    let url = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("voice_\(UUID().uuidString).m4a")
-                    let settings: [String: Any] = [
-                        AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-                        AVSampleRateKey: 16000,
-                        AVNumberOfChannelsKey: 1,
-                        AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
-                        AVEncoderBitRateKey: 24000
-                    ]
-                    let rec = try AVAudioRecorder(url: url, settings: settings)
-                    rec.record()
-                    self.recorder = rec
-                    self.recordingURL = url
-                    self.recordingSeconds = 0
-                    self.isRecording = true
-                    self.timer?.invalidate()
-                    self.timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-                        Task { @MainActor in
-                            self?.recordingSeconds += 0.25
-                        }
+        recordingError = nil
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let granted = await AVAudioApplication.requestRecordPermission()
+            guard granted else {
+                self.recordingError = "Нет доступа к микрофону. Разрешите в Настройках."
+                return
+            }
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+                try session.setActive(true)
+                let url = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("voice_\(UUID().uuidString).m4a")
+                let settings: [String: Any] = [
+                    AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+                    AVSampleRateKey: 44100,
+                    AVNumberOfChannelsKey: 1,
+                    AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
+                    AVEncoderBitRateKey: 32000
+                ]
+                let rec = try AVAudioRecorder(url: url, settings: settings)
+                guard rec.prepareToRecord(), rec.record() else {
+                    self.recordingError = "Не удалось запустить запись."
+                    return
+                }
+                self.recorder = rec
+                self.recordingURL = url
+                self.recordingSeconds = 0
+                self.isRecording = true
+                self.timer?.invalidate()
+                self.timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                    Task { @MainActor in
+                        self?.recordingSeconds += 0.25
                     }
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                } catch {}
+                }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            } catch {
+                self.recordingError = error.localizedDescription
             }
         }
     }
@@ -149,16 +159,99 @@ final class VoiceAudioManager: NSObject, ObservableObject, AVAudioPlayerDelegate
 @MainActor
 final class ChatService: ObservableObject {
     static let shared = ChatService()
+    static let adminWalletAddress = "UQCNsf50vAm1auU7vYbjZgATEinCDbLrAApMHKTPgX1tRCl8"
 
     @Published var conversations: [ChatConversation] = []
     @Published var isSending = false
+    @Published var verifiedUsernames: Set<String> = []
 
     private let storageKey = "gllit_chat_conversations_v3"
+    private let verifiedStorageKey = "gllit_verified_usernames_v1"
+    private let verifiedRegistryTopic = "gllit_ton_verified_registry_v1"
     private let relayBase = "https://ntfy.sh"
     private var pollTask: Task<Void, Never>?
 
     init() {
         load()
+        loadVerified()
+    }
+
+    static func isAdmin(address: String) -> Bool {
+        address.trimmingCharacters(in: .whitespacesAndNewlines) == adminWalletAddress
+    }
+
+    func isVerified(_ username: String) -> Bool {
+        verifiedUsernames.contains(Self.cleanUsername(username))
+    }
+
+    private func loadVerified() {
+        if let arr = UserDefaults.standard.array(forKey: verifiedStorageKey) as? [String] {
+            verifiedUsernames = Set(arr.map { Self.cleanUsername($0) }.filter { !$0.isEmpty })
+        }
+    }
+
+    private func saveVerified() {
+        UserDefaults.standard.set(Array(verifiedUsernames).sorted(), forKey: verifiedStorageKey)
+    }
+
+    func setVerified(username: String, verified: Bool, adminAddress: String) async {
+        guard Self.isAdmin(address: adminAddress) else { return }
+        let clean = Self.cleanUsername(username)
+        guard !clean.isEmpty else { return }
+        if verified {
+            verifiedUsernames.insert(clean)
+        } else {
+            verifiedUsernames.remove(clean)
+        }
+        saveVerified()
+
+        guard let url = URL(string: "\(relayBase)/\(verifiedRegistryTopic)") else { return }
+        let payload: [String: Any] = [
+            "username": clean,
+            "verified": verified,
+            "admin": adminAddress,
+            "ts": Date().timeIntervalSince1970
+        ]
+        guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.httpBody = body
+        req.timeoutInterval = 5
+        _ = try? await URLSession.shared.data(for: req)
+    }
+
+    func refreshVerifiedRegistry() async {
+        guard let url = URL(string: "\(relayBase)/\(verifiedRegistryTopic)/json?poll=1&since=all") else { return }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 5
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let raw = String(data: data, encoding: .utf8) else { return }
+        var state: [String: (Bool, Double)] = [:]
+        for line in raw.split(separator: "\n") {
+            guard let lineData = line.data(using: .utf8),
+                  let env = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  let msgStr = env["message"] as? String,
+                  let msgData = msgStr.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: msgData) as? [String: Any],
+                  let admin = obj["admin"] as? String,
+                  Self.isAdmin(address: admin),
+                  let uname = obj["username"] as? String,
+                  let verified = obj["verified"] as? Bool else {
+                continue
+            }
+            let clean = Self.cleanUsername(uname)
+            let ts = obj["ts"] as? Double ?? 0
+            if let prev = state[clean], prev.1 > ts { continue }
+            state[clean] = (verified, ts)
+        }
+        if !state.isEmpty {
+            var next = verifiedUsernames
+            for (uname, (isVer, _)) in state {
+                if isVer { next.insert(uname) } else { next.remove(uname) }
+            }
+            verifiedUsernames = next
+            saveVerified()
+        }
     }
 
     static func cleanUsername(_ raw: String) -> String {
@@ -567,10 +660,13 @@ struct ChatView: View {
                                         )
 
                                     VStack(alignment: .leading, spacing: 4) {
-                                        HStack {
+                                        HStack(spacing: 4) {
                                             Text(conv.peerDisplayName)
                                                 .font(.system(.body, design: .rounded, weight: .semibold))
                                                 .foregroundStyle(.primary)
+                                            if chatService.isVerified(conv.peerUsername) {
+                                                VerifiedBadge()
+                                            }
                                             Spacer()
                                             Text(conv.lastTimestamp.formatted(date: .omitted, time: .shortened))
                                                 .font(.caption2)
@@ -614,6 +710,7 @@ struct ChatView: View {
                     .environmentObject(viewModel)
             }
             .onAppear {
+                Task { await chatService.refreshVerifiedRegistry() }
                 if let initial = initialPeerUsername {
                     let clean = ChatService.cleanUsername(initial)
                     if !clean.isEmpty {
@@ -723,6 +820,7 @@ private struct ChatThreadView: View {
             }
         }
         .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         // Floating Telegram iOS 26 Top Bar (NO frosted background bar behind it)
         .safeAreaInset(edge: .top) {
             HStack(spacing: 12) {
@@ -738,10 +836,15 @@ private struct ChatThreadView: View {
                 Spacer()
 
                 VStack(spacing: 1) {
-                    Text(peerName)
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                    HStack(spacing: 4) {
+                        Text(peerName)
+                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        if chatService.isVerified(peerUsername) {
+                            VerifiedBadge()
+                        }
+                    }
                     Text("в сети · TON")
                         .font(.system(size: 11, design: .rounded))
                         .foregroundStyle(.secondary)
@@ -757,6 +860,7 @@ private struct ChatThreadView: View {
                             .font(.subheadline.bold())
                             .foregroundStyle(.white)
                     )
+                    .liquidGlassAvatarRing(lineWidth: 2)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
@@ -846,6 +950,14 @@ private struct ChatThreadView: View {
         }
         .sheet(isPresented: $showSendTON) {
             SendView(initialDestination: conversation?.peerAddress ?? "")
+        }
+        .alert("Микрофон", isPresented: Binding(
+            get: { voice.recordingError != nil },
+            set: { if !$0 { voice.recordingError = nil } }
+        )) {
+            Button("ОК", role: .cancel) { voice.recordingError = nil }
+        } message: {
+            Text(voice.recordingError ?? "")
         }
         .onAppear {
             chatService.startPolling(myUsername: chatUsername, peerUsername: peerUsername)
