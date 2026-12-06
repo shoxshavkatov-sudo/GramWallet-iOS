@@ -263,35 +263,14 @@ struct AssetDetailView: View {
 
     private func assetActionButton(title: String, icon: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
-            if prominent {
-                Button {
-                    if hapticsEnabled {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    }
-                    action()
-                } label: {
-                    Image(systemName: icon)
-                        .font(.system(size: 19, weight: .semibold))
-                        .frame(width: 40, height: 40)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.circle)
-                .tint(.blue)
-            } else {
-                Button {
-                    if hapticsEnabled {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    }
-                    action()
-                } label: {
-                    Image(systemName: icon)
-                        .font(.system(size: 19, weight: .semibold))
-                        .frame(width: 40, height: 40)
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .tint(.primary)
+            Button {
+                action()
+            } label: {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(prominent ? .blue : .primary)
             }
+            .buttonStyle(TrueGlassCircleButtonStyle(size: 56))
 
             Text(title)
                 .font(.caption.weight(.medium))

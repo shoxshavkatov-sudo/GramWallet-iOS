@@ -159,19 +159,18 @@ struct SendView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 if viewModel.isSending {
-                                    ProgressView().tint(.white)
+                                    ProgressView().tint(.primary)
                                 } else {
                                     Image(systemName: "arrow.up.circle.fill")
                                     Text("Отправить")
                                         .font(.headline)
                                 }
                             }
+                            .foregroundStyle(.primary)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 38)
+                            .frame(height: 54)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
-                        .tint(.blue)
+                        .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
                         .disabled(viewModel.isSending || destination.isEmpty || amount.isEmpty)
                         .padding(.top, 6)
                     }

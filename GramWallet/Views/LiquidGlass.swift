@@ -429,6 +429,99 @@ struct FlippingBlackWalletCard: View {
     }
 }
 
+/// True iOS 26 Liquid Glass circular button style (matching the bottom toolbar).
+struct TrueGlassCircleButtonStyle: ButtonStyle {
+    var size: CGFloat = 56
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        let isDark = colorScheme == .dark
+        Group {
+            #if compiler(>=6.2)
+            if #available(iOS 26, *) {
+                configuration.label
+                    .frame(width: size, height: size)
+                    .glassEffect(.clear.interactive(), in: .circle)
+            } else {
+                legacyCircle(configuration: configuration, isDark: isDark)
+            }
+            #else
+            legacyCircle(configuration: configuration, isDark: isDark)
+            #endif
+        }
+        .scaleEffect(configuration.isPressed ? 0.91 : 1.0)
+        .animation(.spring(response: 0.25, dampingFraction: 0.68), value: configuration.isPressed)
+        .onChange(of: configuration.isPressed) { _, pressed in
+            if pressed && hapticsEnabled {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+        }
+    }
+
+    private func legacyCircle(configuration: Configuration, isDark: Bool) -> some View {
+        configuration.label
+            .frame(width: size, height: size)
+            .background {
+                ZStack {
+                    AppleSystemBlur().opacity(0.25)
+                    Circle()
+                        .fill(Color.white.opacity(isDark ? (configuration.isPressed ? 0.12 : 0.04) : (configuration.isPressed ? 0.35 : 0.18)))
+                    Circle()
+                        .strokeBorder(Color.white.opacity(isDark ? 0.24 : 0.75), lineWidth: 0.8)
+                }
+            }
+            .clipShape(Circle())
+    }
+}
+
+/// True iOS 26 Liquid Glass capsule button style (matching the bottom toolbar).
+struct TrueGlassCapsuleButtonStyle: ButtonStyle {
+    var tint: Color = .clear
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        let isDark = colorScheme == .dark
+        Group {
+            #if compiler(>=6.2)
+            if #available(iOS 26, *) {
+                configuration.label
+                    .glassEffect(
+                        tint == .clear ? .clear.interactive() : .clear.tint(tint).interactive(),
+                        in: .capsule
+                    )
+            } else {
+                legacyCapsule(configuration: configuration, isDark: isDark)
+            }
+            #else
+            legacyCapsule(configuration: configuration, isDark: isDark)
+            #endif
+        }
+        .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+        .animation(.spring(response: 0.26, dampingFraction: 0.70), value: configuration.isPressed)
+        .onChange(of: configuration.isPressed) { _, pressed in
+            if pressed && hapticsEnabled {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+        }
+    }
+
+    private func legacyCapsule(configuration: Configuration, isDark: Bool) -> some View {
+        configuration.label
+            .background {
+                ZStack {
+                    AppleSystemBlur().opacity(0.28)
+                    Capsule()
+                        .fill(tint == .clear ? Color.white.opacity(isDark ? 0.06 : 0.22) : tint.opacity(0.20))
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(isDark ? 0.26 : 0.80), lineWidth: 0.85)
+                }
+            }
+            .clipShape(Capsule())
+    }
+}
+
 /// Second swipeable card for creating or importing another wallet.
 struct AddWalletCarouselCard: View {
     let onCreate: () -> Void

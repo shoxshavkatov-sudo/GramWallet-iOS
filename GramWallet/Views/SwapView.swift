@@ -203,34 +203,30 @@ struct SwapView: View {
                         .offset(y: appeared ? 0 : 12)
                         .opacity(appeared ? 1 : 0)
 
-                        // Flip Button
-                        Button {
-                            if hapticsEnabled {
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        // Flip Button (True Glass Circle)
+                        HStack {
+                            Spacer()
+                            Button {
+                                if hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                }
+                                withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) {
+                                    flipRotation += 180
+                                    let oldFrom = fromToken
+                                    fromToken = toToken
+                                    toToken = oldFrom
+                                }
+                                scheduleQuote()
+                            } label: {
+                                Image(systemName: "arrow.up.arrow.down")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(.primary)
+                                    .rotationEffect(.degrees(flipRotation))
                             }
-                            withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) {
-                                flipRotation += 180
-                                let oldFrom = fromToken
-                                fromToken = toToken
-                                toToken = oldFrom
-                            }
-                            scheduleQuote()
-                        } label: {
-                            Image(systemName: "arrow.up.arrow.down")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 44, height: 44)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.7), lineWidth: 0.8)
-                                )
-                                .rotationEffect(.degrees(flipRotation))
-                                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+                            .buttonStyle(TrueGlassCircleButtonStyle(size: 46))
+                            Spacer()
                         }
-                        .buttonStyle(.plain)
-                        .padding(.vertical, -22)
-                        .zIndex(2)
+                        .padding(.vertical, 2)
 
                         // TO Card (Frosted Glass)
                         VStack(alignment: .leading, spacing: 12) {
@@ -324,12 +320,11 @@ struct SwapView: View {
                                 Text("Обменять \(fromToken.symbol) → \(toToken.symbol)")
                                     .font(.system(.headline, design: .rounded))
                             }
+                            .foregroundStyle(.primary)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 38)
+                            .frame(height: 54)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
-                        .tint(.blue)
+                        .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
                         .disabled(parsedAmount <= 0 && quote == nil)
                     }
                     .padding(.horizontal, 20)

@@ -936,19 +936,14 @@ struct DashboardView: View {
     // MARK: - Helpers
     private func appleActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
-            Button(action: {
-                if hapticsEnabled {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                }
+            Button {
                 action()
-            }) {
+            } label: {
                 Image(systemName: icon)
-                    .font(.system(size: 19, weight: .semibold))
-                    .frame(width: 40, height: 40)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.primary)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .tint(.primary)
+            .buttonStyle(TrueGlassCircleButtonStyle(size: 56))
 
             Text(title)
                 .font(.caption.weight(.medium))
