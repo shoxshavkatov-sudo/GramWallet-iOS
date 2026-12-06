@@ -46,6 +46,7 @@ struct DashboardView: View {
     @State private var showSeed = false
     @State private var showSetPin = false
     @State private var showChat = false
+    @State private var showProjectStatus = false
     @State private var selectedLegal: LegalSheetItem?
     @State private var showAddSeedBackup = false
     @State private var showImportWallet = false
@@ -157,6 +158,9 @@ struct DashboardView: View {
         }
         .fullScreenCover(isPresented: $showChat) {
             ChatView()
+        }
+        .sheet(isPresented: $showProjectStatus) {
+            ProjectStatusSheet()
         }
         .fullScreenCover(item: Binding(
             get: { viewModel.pendingChatUsername.map { IdentifiableString(value: $0) } },
@@ -276,6 +280,7 @@ struct DashboardView: View {
                             if hapticsEnabled {
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                             }
+                            showProjectStatus = true
                         } label: {
                             ZStack {
                                 Image("gllit_symbol")
@@ -290,16 +295,30 @@ struct DashboardView: View {
                         }
                         .buttonStyle(.plain)
 
-                        HStack(spacing: 5) {
-                            Text("GLLIT")
-                                .font(.system(size: 22, weight: .heavy, design: .rounded))
-                                .foregroundStyle(.primary)
-                            Text("Wallet")
-                                .font(.system(size: 22, weight: .regular, design: .rounded))
-                                .foregroundStyle(.secondary)
+                        Button {
+                            showProjectStatus = true
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text("GLLIT")
+                                    .font(.system(size: 22, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(.primary)
+                                Text("Wallet")
+                                    .font(.system(size: 22, weight: .regular, design: .rounded))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
+                        .buttonStyle(.plain)
 
                         Spacer()
+
+                        Button {
+                            showChat = true
+                        } label: {
+                            Image(systemName: "bubble.left.and.bubble.right.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
 
                         Button {
                             withAnimation(.easeInOut(duration: 0.25)) {
@@ -314,9 +333,9 @@ struct DashboardView: View {
                         .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
 
                         Button {
-                            showChat = true
+                            showProjectStatus = true
                         } label: {
-                            Image(systemName: "bubble.left.and.bubble.right.fill")
+                            Image(systemName: "info")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(.primary)
                         }
@@ -1806,6 +1825,115 @@ private struct AddressBookSettingsView: View {
                 store.add(name: newName, address: newAddress)
             }
             Button("Отмена", role: .cancel) {}
+        }
+    }
+}
+
+struct ProjectStatusSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var sparkleTrigger = 0
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                (colorScheme == .dark ? Color.black : Color(.systemGroupedBackground))
+                    .ignoresSafeArea()
+
+                VStack(spacing: 22) {
+                    Spacer()
+
+                    ZStack {
+                        RadialGradient(
+                            colors: [
+                                Color.blue.opacity(colorScheme == .dark ? 0.30 : 0.18),
+                                Color.cyan.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                                .clear
+                            ],
+                            center: .center,
+                            startRadius: 10,
+                            endRadius: 130
+                        )
+                        .frame(width: 220, height: 220)
+
+                        Image("gllit_symbol")
+                            .resizable()
+                            .renderingMode(.template)
+                            .scaledToFit()
+                            .foregroundStyle(.primary)
+                            .frame(width: 78, height: 78)
+                            .padding(28)
+                            .liquidGlassAvatarRing(lineWidth: 6)
+
+                        SparkleBurstView(trigger: sparkleTrigger)
+                    }
+                    .onTapGesture {
+                        sparkleTrigger += 1
+                    }
+
+                    VStack(spacing: 8) {
+                        Text("GLLIT Wallet")
+                            .font(.system(size: 28, weight: .heavy, design: .rounded))
+
+                        HStack(spacing: 6) {
+                            Image(systemName: "lock.fill")
+                                .font(.caption.weight(.bold))
+                            Text("Проект закрыт")
+                                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        }
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(
+                            Capsule()
+                                .fill(Color.red.opacity(colorScheme == .dark ? 0.18 : 0.10))
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.red.opacity(0.35), lineWidth: 0.8)
+                        )
+                    }
+
+                    VStack(spacing: 8) {
+                        Text("Финальная версия приложения")
+                            .font(.system(.headline, design: .rounded))
+                        Text("Кошелёк TON, переводы, чат и все функции работают автономно на вашем устройстве. Дальнейшая разработка проекта остановлена.")
+                            .font(.system(.subheadline, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(18)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.7), lineWidth: 0.8)
+                    )
+                    .padding(.horizontal, 20)
+
+                    Spacer()
+
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Закрыть")
+                            .font(.system(.body, design: .rounded, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                    }
+                    .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Готово") { dismiss() }
+                }
+            }
+            .onAppear {
+                sparkleTrigger += 1
+            }
         }
     }
 }
