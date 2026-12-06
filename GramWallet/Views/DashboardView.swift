@@ -3,12 +3,14 @@ import GramCore
 
 enum AppTab: Hashable, CaseIterable {
     case wallet
+    case browser
     case history
     case settings
 
     var title: String {
         switch self {
         case .wallet: return "Кошелёк"
+        case .browser: return "Браузер"
         case .history: return "История"
         case .settings: return "Настройки"
         }
@@ -17,6 +19,7 @@ enum AppTab: Hashable, CaseIterable {
     var icon: String {
         switch self {
         case .wallet: return "wallet.pass.fill"
+        case .browser: return "safari.fill"
         case .history: return "clock.arrow.circlepath"
         case .settings: return "gearshape.fill"
         }
@@ -69,6 +72,8 @@ struct DashboardView: View {
         UnionTabView(selection: $selectedTab, tabs: AppTab.allCases) {
             walletTab
                 .unionTab(AppTab.wallet)
+            BrowserView()
+                .unionTab(AppTab.browser)
             historyTab
                 .unionTab(AppTab.history)
             settingsTab
@@ -1129,7 +1134,7 @@ private struct TransactionDetailSheet: View {
                 Section("Криптография и протокол") {
                     detailRow(title: "Хэш транзакции", value: tx.id, copyId: "hash", monospaced: true)
                     detailRow(title: "Logical Time (LT)", value: "\(tx.lt)", copyId: "lt", monospaced: true)
-                    detailRow(title: "Подпись и контракт", value: "Ed25519 · Wallet v4R2", copyId: nil)
+                    detailRow(title: "Подпись и контракт", value: "Ed25519 · Wallet W5 (v5r1)", copyId: nil)
                     detailRow(
                         title: "Шифрование payload",
                         value: tx.isEncryptedComment

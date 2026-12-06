@@ -21,7 +21,7 @@ struct PendingTransferRequest: Identifiable {
 final class WalletViewModel: ObservableObject {
     @Published var wallets: [StoredWallet] = []
     @Published var activeWalletId: UUID?
-    @Published var wallet: WalletV4R2?
+    @Published var wallet: WalletV5R1?
     @Published var mnemonic: [String] = []
     @Published var overview: WalletOverview?
     @Published var isLoading = false
@@ -109,9 +109,9 @@ final class WalletViewModel: ObservableObject {
     private func restoreActive(stored: StoredWallet) async {
         do {
             let key = try TonMnemonic.derivePrivateKey(from: stored.words)
-            let v4 = try WalletV4R2(privateKey: key)
+            let w5 = try WalletV5R1(privateKey: key)
             self.mnemonic = stored.words
-            self.wallet = v4
+            self.wallet = w5
             await refresh()
         } catch {
             self.errorMessage = error.localizedDescription
