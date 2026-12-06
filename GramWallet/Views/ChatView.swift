@@ -2,6 +2,7 @@ import AVFoundation
 import CryptoKit
 import GramCore
 import SwiftUI
+import UserNotifications
 
 struct ChatMessage: Codable, Identifiable, Equatable, Sendable {
     let id: String
@@ -518,6 +519,24 @@ final class ChatService: ObservableObject {
         appendMessage(msg, peerUsername: cleanPeer)
     }
 
+    func requestNotificationPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+
+    private func schedulePushIfNeeded(for msg: ChatMessage, peerUsername: String) {
+        let myU = Self.cleanUsername(UserDefaults.standard.string(forKey: "chatUsername") ?? "")
+        guard msg.senderUsername != myU,
+              Date().timeIntervalSince1970 - msg.timestamp < 180 else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = msg.senderName.isEmpty ? "@\(msg.senderUsername)" : msg.senderName
+        content.body = msg.audioBase64 != nil ? "🎤 Голосовое сообщение" : msg.text
+        content.sound = .default
+
+        let req = UNNotificationRequest(identifier: "gllit_msg_\(msg.id)", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(req)
+    }
+
     private func appendMessage(_ msg: ChatMessage, peerUsername: String) {
         if let idx = conversations.firstIndex(where: { $0.peerUsername == peerUsername }) {
             if !conversations[idx].messages.contains(where: { $0.id == msg.id }) {
@@ -529,6 +548,7 @@ final class ChatService: ObservableObject {
                 let updated = conversations.remove(at: idx)
                 conversations.insert(updated, at: 0)
                 save()
+                schedulePushIfNeeded(for: msg, peerUsername: peerUsername)
             }
         } else {
             let conv = ChatConversation(
@@ -540,6 +560,7 @@ final class ChatService: ObservableObject {
             )
             conversations.insert(conv, at: 0)
             save()
+            schedulePushIfNeeded(for: msg, peerUsername: peerUsername)
         }
     }
 
@@ -688,6 +709,7 @@ struct ChatView: View {
                             }
                             .padding(.vertical, 2)
                         }
+                        .listRowBackground(glassListRowBackground)
                     }
                 }
 
@@ -707,12 +729,13 @@ struct ChatView: View {
                                 HStack(spacing: 14) {
                                     Circle()
                                         .fill(LinearGradient(colors: [.blue, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        .frame(width: 50, height: 50)
+                                        .frame(width: 48, height: 48)
                                         .overlay(
                                             Text(String(conv.peerDisplayName.replacingOccurrences(of: "@", with: "").prefix(1)).uppercased())
                                                 .font(.title3.bold())
                                                 .foregroundStyle(.white)
                                         )
+                                        .liquidGlassAvatarRing(lineWidth: 2.5)
 
                                     VStack(alignment: .leading, spacing: 4) {
                                         HStack(spacing: 4) {
@@ -735,6 +758,7 @@ struct ChatView: View {
                                 }
                                 .padding(.vertical, 4)
                             }
+                            .listRowBackground(glassListRowBackground)
                         }
                         .onDelete { offsets in
                             chatService.deleteConversation(at: offsets)
@@ -765,6 +789,7 @@ struct ChatView: View {
                     .environmentObject(viewModel)
             }
             .onAppear {
+                chatService.requestNotificationPermission()
                 Task { await chatService.refreshVerifiedRegistry() }
                 if let initial = initialPeerUsername {
                     let clean = ChatService.cleanUsername(initial)
@@ -793,6 +818,31 @@ struct ChatView: View {
                 Button("Отмена", role: .cancel) {}
             }
         }
+    }
+
+    @ViewBuilder
+    private var glassListRowBackground: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color.clear)
+                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        } else {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.7), lineWidth: 0.7)
+                )
+        }
+        #else
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .fill(.ultraThinMaterial)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.7), lineWidth: 0.7)
+            )
+        #endif
     }
 
     private func startChatWith(username: String) {
