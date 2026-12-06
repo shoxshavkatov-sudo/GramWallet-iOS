@@ -203,7 +203,7 @@ struct ProfileView: View {
                         .foregroundStyle(.primary)
                     Spacer()
                     Text(cleanUsername.isEmpty ? "Не задан" : "@\(cleanUsername)")
-                        .foregroundStyle(cleanUsername.isEmpty ? .secondary : .blue)
+                        .foregroundStyle(cleanUsername.isEmpty ? Color.secondary : Color.blue)
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.tertiary)
