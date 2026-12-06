@@ -77,7 +77,7 @@ final class TonConnectService: ObservableObject {
     }
 
     func buildConnectResponse(
-        wallet: WalletV5R1,
+        wallet: TonWalletInstance,
         domain: String,
         tonProofPayload: String?
     ) throws -> [String: Any] {
@@ -164,7 +164,7 @@ final class TonConnectService: ObservableObject {
     }
 
     func executeDAppTransaction(
-        wallet: WalletV5R1,
+        wallet: TonWalletInstance,
         client: TonMainnetClient,
         messages: [TonConnectDAppTxMessage],
         validUntil: UInt32
@@ -179,7 +179,7 @@ final class TonConnectService: ObservableObject {
         return boc.base64EncodedString()
     }
 
-    func connect(wallet: WalletV5R1, request: TonConnectRequest) async throws {
+    func connect(wallet: TonWalletInstance, request: TonConnectRequest) async throws {
         let priv = Curve25519.KeyAgreement.PrivateKey()
         let privHex = priv.rawRepresentation.map { String(format: "%02x", $0) }.joined()
         let pubHex = priv.publicKey.rawRepresentation.map { String(format: "%02x", $0) }.joined()
@@ -213,7 +213,7 @@ final class TonConnectService: ObservableObject {
         startListener(for: session)
     }
 
-    func approvePendingTransaction(wallet: WalletV5R1, client: TonMainnetClient) async throws {
+    func approvePendingTransaction(wallet: TonWalletInstance, client: TonMainnetClient) async throws {
         guard let tx = pendingDAppTx else { return }
         let seqno = (try? await client.fetchSeqno(address: wallet.address.toString(bounceable: false))) ?? 0
         let mapped: [(TonAddress, UInt64, Bool, String?, String?)] = try tx.messages.map { msg in

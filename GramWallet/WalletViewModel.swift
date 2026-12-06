@@ -21,7 +21,8 @@ struct PendingTransferRequest: Identifiable {
 final class WalletViewModel: ObservableObject {
     @Published var wallets: [StoredWallet] = []
     @Published var activeWalletId: UUID?
-    @Published var wallet: WalletV5R1?
+    @Published var wallet: TonWalletInstance?
+    @Published var walletVersion: WalletVersion = WalletVersion(rawValue: UserDefaults.standard.string(forKey: "walletVersion") ?? "w5") ?? .w5
     @Published var mnemonic: [String] = []
     @Published var overview: WalletOverview?
     @Published var isLoading = false
@@ -104,12 +105,21 @@ final class WalletViewModel: ObservableObject {
         errorMessage = nil
         do {
             let key = try TonMnemonic.derivePrivateKey(from: stored.words)
-            let w5 = try WalletV5R1(privateKey: key)
+            let instance = try TonWalletInstance(privateKey: key, version: walletVersion)
             self.mnemonic = stored.words
-            self.wallet = w5
+            self.wallet = instance
             await refresh()
         } catch {
             self.errorMessage = error.localizedDescription
+        }
+    }
+
+    func setWalletVersion(_ newVersion: WalletVersion) {
+        guard newVersion != walletVersion else { return }
+        walletVersion = newVersion
+        UserDefaults.standard.set(newVersion.rawValue, forKey: "walletVersion")
+        if let active = wallets.first(where: { $0.id == activeWalletId }) {
+            Task { await restoreActive(stored: active) }
         }
     }
 
@@ -125,9 +135,9 @@ final class WalletViewModel: ObservableObject {
     private func restoreActive(stored: StoredWallet) async {
         do {
             let key = try TonMnemonic.derivePrivateKey(from: stored.words)
-            let w5 = try WalletV5R1(privateKey: key)
+            let instance = try TonWalletInstance(privateKey: key, version: walletVersion)
             self.mnemonic = stored.words
-            self.wallet = w5
+            self.wallet = instance
             await refresh()
         } catch {
             self.errorMessage = error.localizedDescription

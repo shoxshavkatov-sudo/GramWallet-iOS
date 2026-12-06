@@ -271,7 +271,7 @@ private struct DAppWebViewContainer: View {
 
                 Spacer()
 
-                Text("W5")
+                Text(viewModel.walletVersion.shortBadge)
                     .font(.caption2.weight(.bold).monospaced())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -474,7 +474,7 @@ private struct DAppWebViewContainer: View {
 
 private struct TONWebView: UIViewRepresentable {
     let url: URL
-    let wallet: WalletV5R1?
+    let wallet: TonWalletInstance?
     let onWebViewReady: (WKWebView) -> Void
     let onURLChange: (URL) -> Void
     let onTitleChange: (String) -> Void

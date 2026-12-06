@@ -216,6 +216,7 @@ struct FlippingBlackWalletCard: View {
     let walletId: UUID
     let cardIndex: Int
     let walletName: String
+    let versionBadge: String
     let heroBalance: String
     let address: String
     let shortAddress: String
@@ -308,7 +309,7 @@ struct FlippingBlackWalletCard: View {
 
                     Spacer()
 
-                    Text("W5")
+                    Text(versionBadge)
                         .font(.caption2.weight(.bold).monospaced())
                         .foregroundStyle(Color.white.opacity(0.85))
                         .padding(.horizontal, 9)
@@ -379,9 +380,10 @@ struct FlippingBlackWalletCard: View {
             }
             .padding(20)
         }
-        .frame(height: 198)
-        .shadow(color: .black.opacity(0.24), radius: 12, y: 6)
-        .rotation3DEffect(.degrees(spinAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.7)
+        .frame(height: 194)
+        .shadow(color: .black.opacity(0.16), radius: 6, y: 3)
+        .rotation3DEffect(.degrees(ambientGlow ? 1.8 : -1.8), axis: (x: 1, y: 0, z: 0), perspective: 0.72)
+        .rotation3DEffect(.degrees((ambientGlow ? 2.4 : -2.4) + spinAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.72)
         .onTapGesture(count: 2) {
             if hapticsEnabled {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -391,7 +393,7 @@ struct FlippingBlackWalletCard: View {
             }
         }
         .onAppear {
-            withAnimation(.easeInOut(duration: 3.5).repeatForever(autoreverses: true)) {
+            withAnimation(.easeInOut(duration: 4.2).repeatForever(autoreverses: true)) {
                 ambientGlow = true
             }
         }

@@ -299,6 +299,7 @@ struct DashboardView: View {
                                     walletId: w.id,
                                     cardIndex: idx,
                                     walletName: w.name,
+                                    versionBadge: viewModel.walletVersion.shortBadge,
                                     heroBalance: w.id == viewModel.activeWalletId ? formattedHeroBalance : "—",
                                     address: w.id == viewModel.activeWalletId ? viewModel.friendlyAddress : "",
                                     shortAddress: w.id == viewModel.activeWalletId ? shortAddress(viewModel.friendlyAddress) : "Свайпните для выбора",
@@ -309,7 +310,7 @@ struct DashboardView: View {
                                     }
                                 )
                                 .padding(.horizontal, 16)
-                                .padding(.vertical, 6)
+                                .padding(.vertical, 12)
                                 .tag(idx)
                             }
 
@@ -326,11 +327,11 @@ struct DashboardView: View {
                                 }
                             )
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 12)
                             .tag(viewModel.wallets.count)
                         }
                         .tabViewStyle(.page(indexDisplayMode: .never))
-                        .frame(height: 214)
+                        .frame(height: 222)
                         .padding(.horizontal, -16)
 
                         // Sleek minimal pill dots
@@ -667,6 +668,20 @@ struct DashboardView: View {
                             }
                         }
                     }
+
+                    NavigationLink {
+                        WalletVersionSettingsView()
+                    } label: {
+                        HStack(spacing: 12) {
+                            iosIconBadge(icon: "cpu.fill", color: .purple)
+                            Text("Версия контракта")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(viewModel.walletVersion.shortBadge)
+                                .font(.subheadline.weight(.semibold).monospaced())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 .listRowBackground(rowBg)
 
@@ -928,7 +943,19 @@ struct DashboardView: View {
     // MARK: - Helpers
     private func appleActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 8) {
-            StretchyGlassCircleButton(icon: icon, size: 58, iconSize: 20, action: action)
+            Button(action: {
+                if hapticsEnabled {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
+                action()
+            }) {
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: 40, height: 40)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .tint(.primary)
 
             Text(title)
                 .font(.caption.weight(.medium))
@@ -1489,5 +1516,80 @@ private struct WalletsManagementView: View {
                 renameTarget = nil
             }
         }
+    }
+}
+
+private struct WalletVersionSettingsView: View {
+    @EnvironmentObject var viewModel: WalletViewModel
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+
+    private var screenBg: Color {
+        colorScheme == .dark ? Color.black : Color(.systemGroupedBackground)
+    }
+
+    private var rowBg: Color {
+        colorScheme == .dark ? Color(white: 0.08) : Color.white
+    }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(WalletVersion.allCases) { version in
+                    Button {
+                        if hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            viewModel.setWalletVersion(version)
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text(version.shortBadge)
+                                .font(.caption.weight(.bold).monospaced())
+                                .foregroundStyle(.white)
+                                .frame(width: 44, height: 32)
+                                .background(viewModel.walletVersion == version ? Color.blue.gradient : Color.gray.gradient)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(version.displayName)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                Text(version.subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            if viewModel.walletVersion == version {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(.blue)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                Text("Выберите стандарт смарт-контракта")
+            } footer: {
+                Text("Для одной и той же сид-фразы разные версии контрактов (W5, v4R2, Wallet TG v3R2) формируют разные адреса в сети TON.")
+            }
+            .listRowBackground(rowBg)
+
+            Section("Текущий адрес (\(viewModel.walletVersion.shortBadge))") {
+                Text(viewModel.friendlyAddress)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+            }
+            .listRowBackground(rowBg)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(screenBg.ignoresSafeArea())
+        .navigationTitle("Версия контракта")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
