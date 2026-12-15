@@ -198,7 +198,7 @@ struct WalletCardTheme: Sendable {
     }
 }
 
-/// 3D Obsidian Black wallet card with Telegram-style layout, specular depth, and GLLIT emblem.
+/// 3D Obsidian Black wallet card with static specular depth, currency tap-switch, and GLLIT emblem.
 struct FlippingBlackWalletCard: View {
     let walletId: UUID
     let cardIndex: Int
@@ -212,10 +212,21 @@ struct FlippingBlackWalletCard: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var copied = false
-    @State private var logoPulse = false
-    @State private var tiltPhase = false
-    @State private var shimmerOffset: CGFloat = -1.2
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("cardDisplayCurrency") private var cardDisplayCurrency = "GRAM"
+
+    private func cycleCurrency() {
+        if hapticsEnabled {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+            switch cardDisplayCurrency {
+            case "GRAM": cardDisplayCurrency = "TON"
+            case "TON": cardDisplayCurrency = "USD"
+            default: cardDisplayCurrency = "GRAM"
+            }
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -224,86 +235,67 @@ struct FlippingBlackWalletCard: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.13, green: 0.14, blue: 0.18),
-                            Color(red: 0.06, green: 0.06, blue: 0.08),
-                            Color(red: 0.02, green: 0.02, blue: 0.03)
+                            Color(red: 0.12, green: 0.13, blue: 0.16),
+                            Color(red: 0.05, green: 0.05, blue: 0.07),
+                            Color(red: 0.01, green: 0.01, blue: 0.02)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
-                // 3D top specular highlight
+                // Clean static 3D top bevel highlight
                 .overlay(
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .fill(
-                            RadialGradient(
+                            LinearGradient(
                                 colors: [
-                                    Color.white.opacity(0.14),
-                                    Color.white.opacity(0.03),
+                                    Color.white.opacity(0.11),
+                                    Color.white.opacity(0.02),
                                     Color.clear
                                 ],
-                                center: UnitPoint(x: tiltPhase ? 0.22 : 0.78, y: 0.10),
-                                startRadius: 8,
-                                endRadius: 230
+                                startPoint: .top,
+                                endPoint: .center
                             )
                         )
                         .allowsHitTesting(false)
                 )
-                // Subtle diagonal metallic sheen
-                .overlay(
-                    GeometryReader { geo in
-                        LinearGradient(
-                            colors: [
-                                Color.clear,
-                                Color.white.opacity(0.08),
-                                Color.clear
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                        .frame(width: geo.size.width * 0.42)
-                        .rotationEffect(.degrees(22))
-                        .offset(x: shimmerOffset * geo.size.width)
-                    }
-                    .allowsHitTesting(false)
-                )
-                // Subtle GLLIT watermark (no Telegram icon)
+                // Subtle GLLIT watermark
                 .overlay(alignment: .bottomTrailing) {
                     Image("gllit_symbol")
                         .resizable()
                         .renderingMode(.template)
                         .scaledToFit()
-                        .foregroundStyle(Color.white.opacity(0.05))
-                        .frame(width: 125, height: 125)
+                        .foregroundStyle(Color.white.opacity(0.045))
+                        .frame(width: 124, height: 124)
                         .offset(x: 18, y: 18)
                         .allowsHitTesting(false)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                // 3D metallic rim so it stands out in both Light & Dark mode
+                // 3D metallic rim
                 .overlay(
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .strokeBorder(
                             LinearGradient(
                                 colors: [
-                                    Color.white.opacity(0.36),
-                                    Color.white.opacity(0.12),
-                                    Color.white.opacity(0.04)
+                                    Color.white.opacity(0.32),
+                                    Color.white.opacity(0.10),
+                                    Color.white.opacity(0.03)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
-                            lineWidth: 1.1
+                            lineWidth: 1.0
                         )
                 )
                 .shadow(
-                    color: Color.black.opacity(colorScheme == .dark ? 0.65 : 0.28),
-                    radius: 18,
+                    color: Color.black.opacity(colorScheme == .dark ? 0.65 : 0.24),
+                    radius: 16,
                     x: 0,
-                    y: 10
+                    y: 8
                 )
 
             VStack(alignment: .leading, spacing: 0) {
-                // Top row: Wallet name + version pill + eye toggle
+                // Top row: Wallet name + version pill + currency cycle + eye toggle
                 HStack(spacing: 8) {
                     Button {
                         onRename?()
@@ -316,7 +308,7 @@ struct FlippingBlackWalletCard: View {
                             if onRename != nil {
                                 Image(systemName: "pencil")
                                     .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(Color.white.opacity(0.55))
+                                    .foregroundStyle(Color.white.opacity(0.5))
                             }
                         }
                     }
@@ -325,13 +317,23 @@ struct FlippingBlackWalletCard: View {
                     if !versionBadge.isEmpty {
                         Text(versionBadge)
                             .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.white.opacity(0.92))
+                            .foregroundStyle(Color.white.opacity(0.9))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(Color.white.opacity(0.14), in: Capsule())
+                            .background(Color.white.opacity(0.13), in: Capsule())
                     }
 
                     Spacer()
+
+                    Button(action: cycleCurrency) {
+                        Text(cardDisplayCurrency)
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(Color.white.opacity(0.92))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Color.white.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
 
                     Button {
                         if hapticsEnabled {
@@ -353,20 +355,23 @@ struct FlippingBlackWalletCard: View {
 
                 Spacer()
 
-                // Center: Balance
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Баланс кошелька")
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundStyle(Color.white.opacity(0.58))
+                // Center: Balance (tap to cycle currency)
+                Button(action: cycleCurrency) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Баланс кошелька")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .foregroundStyle(Color.white.opacity(0.55))
 
-                    Text(heroBalance)
-                        .font(.system(size: 36, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .contentTransition(.numericText())
-                        .blur(radius: hideBalance ? 14 : 0)
-                        .animation(.spring(response: 0.32, dampingFraction: 0.8), value: heroBalance)
-                        .animation(.spring(response: 0.28, dampingFraction: 0.78), value: hideBalance)
+                        Text(heroBalance)
+                            .font(.system(size: 36, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .contentTransition(.numericText())
+                            .blur(radius: hideBalance ? 14 : 0)
+                            .animation(.spring(response: 0.32, dampingFraction: 0.8), value: heroBalance)
+                            .animation(.spring(response: 0.28, dampingFraction: 0.78), value: hideBalance)
+                    }
                 }
+                .buttonStyle(.plain)
 
                 Spacer()
 
@@ -401,7 +406,7 @@ struct FlippingBlackWalletCard: View {
                         )
                         .overlay(
                             Capsule()
-                                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6)
+                                .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6)
                         )
                     }
                     .buttonStyle(.plain)
@@ -412,26 +417,40 @@ struct FlippingBlackWalletCard: View {
                         .resizable()
                         .renderingMode(.template)
                         .scaledToFit()
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.white.opacity(0.9))
                         .frame(width: 28, height: 28)
-                        .scaleEffect(logoPulse ? 1.07 : 0.96)
-                        .opacity(logoPulse ? 1.0 : 0.84)
                 }
             }
             .padding(20)
         }
         .frame(height: 196)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
-                logoPulse = true
-            }
-            withAnimation(.easeInOut(duration: 5.5).repeatForever(autoreverses: true)) {
-                tiltPhase = true
-            }
-            withAnimation(.easeInOut(duration: 4.5).repeatForever(autoreverses: false).delay(0.8)) {
-                shimmerOffset = 1.6
-            }
+    }
+}
+
+extension View {
+    /// Native iOS 26 SDK Liquid Glass card container with clean material fallback on iOS 17-25.
+    @ViewBuilder
+    func sdkGlassCard(cornerRadius: CGFloat = 22) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            self
+                .glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
+        } else {
+            self
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
+                )
         }
+        #else
+        self
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
+            )
+        #endif
     }
 }
 

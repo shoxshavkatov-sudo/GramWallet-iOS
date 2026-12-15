@@ -21,21 +21,147 @@ struct ProfileView: View {
 
     private var shortAddress: String {
         let addr = viewModel.friendlyAddress
-        guard addr.count > 12 else { return addr }
+        guard addr.count > 14 else { return addr }
         return "\(addr.prefix(6))...\(addr.suffix(6))"
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
-                coverHeader
-                nameSection
-                statsGlassCard
-                addressGlassCard
-                infoGlassCard
+                // Avatar & Name Header
+                VStack(spacing: 12) {
+                    PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                        avatarView
+                    }
+                    .buttonStyle(.plain)
+
+                    VStack(spacing: 4) {
+                        Button {
+                            draftName = profileName
+                            showEditName = true
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(profileName)
+                                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.primary)
+                                Image(systemName: "pencil")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        Text("\(viewModel.activeWalletName) · \(viewModel.walletVersion.shortBadge)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.top, 12)
+
+                // Uniform SDK Liquid Glass Info Group
+                VStack(spacing: 0) {
+                    Button {
+                        draftName = profileName
+                        showEditName = true
+                    } label: {
+                        profileRow(
+                            icon: "person.fill",
+                            color: .blue,
+                            title: "Имя профиля",
+                            value: profileName,
+                            showChevron: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    Divider().padding(.leading, 58)
+
+                    profileRow(
+                        icon: "wallet.pass.fill",
+                        color: .indigo,
+                        title: "Активный кошелёк",
+                        value: viewModel.activeWalletName,
+                        showChevron: false
+                    )
+
+                    Divider().padding(.leading, 58)
+
+                    profileRow(
+                        icon: "cpu.fill",
+                        color: .purple,
+                        title: "Версия контракта",
+                        value: viewModel.walletVersion.shortBadge,
+                        showChevron: false
+                    )
+
+                    Divider().padding(.leading, 58)
+
+                    profileRow(
+                        icon: "sparkles",
+                        color: .teal,
+                        title: "Коллекция NFT",
+                        value: "\(viewModel.nfts.count)",
+                        showChevron: false
+                    )
+                }
+                .sdkGlassCard(cornerRadius: 22)
+
+                // Address Glass Card
+                if !viewModel.friendlyAddress.isEmpty {
+                    VStack(spacing: 0) {
+                        Button {
+                            UIPasteboard.general.string = viewModel.friendlyAddress
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
+                                copiedAddress = true
+                            }
+                            if hapticsEnabled {
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    copiedAddress = false
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                iconBadge(icon: copiedAddress ? "checkmark" : "doc.on.doc", color: copiedAddress ? .green : .blue)
+                                Text(copiedAddress ? "Адрес скопирован" : "Адрес TON")
+                                    .font(.system(.body, design: .rounded))
+                                    .foregroundStyle(copiedAddress ? .green : .primary)
+                                Spacer()
+                                Text(shortAddress)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(height: 52)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().padding(.leading, 58)
+
+                        ShareLink(item: viewModel.friendlyAddress) {
+                            HStack(spacing: 12) {
+                                iconBadge(icon: "square.and.arrow.up", color: .orange)
+                                Text("Поделиться адресом")
+                                    .font(.system(.body, design: .rounded))
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(height: 52)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .sdkGlassCard(cornerRadius: 22)
+                }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
             .padding(.bottom, 100)
         }
         .background(screenBg.ignoresSafeArea())
@@ -67,26 +193,37 @@ struct ProfileView: View {
         }
     }
 
-    private var coverHeader: some View {
-        ZStack {
-            RadialGradient(
-                colors: [
-                    Color.blue.opacity(colorScheme == .dark ? 0.24 : 0.14),
-                    Color.indigo.opacity(colorScheme == .dark ? 0.12 : 0.06),
-                    Color.clear
-                ],
-                center: .center,
-                startRadius: 12,
-                endRadius: 140
-            )
-            .frame(height: 140)
-
-            PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                avatarView
+    private func profileRow(icon: String, color: Color, title: String, value: String, showChevron: Bool) -> some View {
+        HStack(spacing: 12) {
+            iconBadge(icon: icon, color: color)
+            Text(title)
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(.primary)
+            Spacer()
+            Text(value)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if showChevron {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-            .buttonStyle(.plain)
         }
-        .padding(.top, 4)
+        .padding(.horizontal, 16)
+        .frame(height: 52)
+        .contentShape(Rectangle())
+    }
+
+    private func iconBadge(icon: String, color: Color) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(color.gradient)
+                .frame(width: 29, height: 29)
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+        }
     }
 
     private var avatarView: some View {
@@ -95,10 +232,9 @@ struct ProfileView: View {
                 Image(uiImage: avatarImage)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 104, height: 104)
+                    .frame(width: 96, height: 96)
                     .clipShape(Circle())
-                    .liquidGlassAvatarRing(lineWidth: 5)
-                    .shadow(color: .black.opacity(0.22), radius: 16, y: 8)
+                    .liquidGlassAvatarRing(lineWidth: 4)
             } else {
                 Circle()
                     .fill(
@@ -108,14 +244,13 @@ struct ProfileView: View {
                             endPoint: .bottomTrailing
                         )
                     )
-                    .frame(width: 104, height: 104)
+                    .frame(width: 96, height: 96)
                     .overlay(
                         Text(String(profileName.prefix(1)).uppercased())
-                            .font(.system(size: 40, weight: .bold, design: .rounded))
+                            .font(.system(size: 38, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
                     )
-                    .liquidGlassAvatarRing(lineWidth: 5)
-                    .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
+                    .liquidGlassAvatarRing(lineWidth: 4)
             }
 
             cameraBadge
@@ -129,13 +264,13 @@ struct ProfileView: View {
             Image(systemName: "camera.fill")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 32, height: 32)
+                .frame(width: 30, height: 30)
                 .glassEffect(.clear.interactive(), in: .circle)
         } else {
             Image(systemName: "camera.fill")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 32, height: 32)
+                .frame(width: 30, height: 30)
                 .background(.ultraThinMaterial, in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
         }
@@ -143,166 +278,9 @@ struct ProfileView: View {
         Image(systemName: "camera.fill")
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 32, height: 32)
+            .frame(width: 30, height: 30)
             .background(.ultraThinMaterial, in: Circle())
             .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
         #endif
-    }
-
-    private var nameSection: some View {
-        VStack(spacing: 6) {
-            Button {
-                draftName = profileName
-                showEditName = true
-            } label: {
-                HStack(spacing: 6) {
-                    Text(profileName)
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
-                    Image(systemName: "pencil.circle.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .buttonStyle(.plain)
-
-            Text("\(viewModel.activeWalletName) · \(viewModel.walletVersion.shortBadge)")
-                .font(.system(.subheadline, design: .rounded, weight: .medium))
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var statsGlassCard: some View {
-        HStack(spacing: 0) {
-            statCell(
-                title: "Баланс",
-                value: String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0)
-            )
-            Divider().frame(height: 32)
-            statCell(
-                title: "TON",
-                value: String(format: "%.2f", viewModel.overview?.tonBalance ?? 0)
-            )
-            Divider().frame(height: 32)
-            statCell(
-                title: "NFT",
-                value: "\(viewModel.nfts.count)"
-            )
-        }
-        .padding(.vertical, 14)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.68), lineWidth: 0.7)
-        )
-    }
-
-    private func statCell(title: String, value: String) -> some View {
-        VStack(spacing: 3) {
-            Text(value)
-                .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
-                .foregroundStyle(.primary)
-            Text(title)
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder
-    private var addressGlassCard: some View {
-        if !viewModel.friendlyAddress.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("АДРЕС КОШЕЛЬКА TON")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundStyle(.secondary)
-                        Text(shortAddress)
-                            .font(.system(.subheadline, design: .monospaced, weight: .semibold))
-                            .foregroundStyle(.primary)
-                    }
-                    Spacer()
-                }
-
-                HStack(spacing: 10) {
-                    Button {
-                        UIPasteboard.general.string = viewModel.friendlyAddress
-                        withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
-                            copiedAddress = true
-                        }
-                        if hapticsEnabled {
-                            UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                            withAnimation(.easeOut(duration: 0.2)) {
-                                copiedAddress = false
-                            }
-                        }
-                    } label: {
-                        Label(copiedAddress ? "Скопировано!" : "Копировать", systemImage: copiedAddress ? "checkmark" : "doc.on.doc")
-                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                            .foregroundStyle(copiedAddress ? .green : .primary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                    }
-                    .buttonStyle(TrueGlassCapsuleButtonStyle(tint: copiedAddress ? .green : .clear))
-
-                    ShareLink(item: viewModel.friendlyAddress) {
-                        Label("Поделиться", systemImage: "square.and.arrow.up")
-                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                            .foregroundStyle(.blue)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                    }
-                    .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
-                }
-            }
-            .padding(16)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.68), lineWidth: 0.7)
-            )
-        }
-    }
-
-    private var infoGlassCard: some View {
-        VStack(spacing: 0) {
-            Button {
-                draftName = profileName
-                showEditName = true
-            } label: {
-                HStack {
-                    Label("Изменить имя", systemImage: "person.fill")
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Text(profileName)
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(16)
-            }
-            .buttonStyle(.plain)
-
-            Divider().padding(.leading, 48)
-
-            HStack {
-                Label("Кошельков", systemImage: "wallet.pass.fill")
-                    .foregroundStyle(.primary)
-                Spacer()
-                Text("\(viewModel.wallets.count)")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            .padding(16)
-        }
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.68), lineWidth: 0.7)
-        )
     }
 }

@@ -49,212 +49,148 @@ struct TonConnectApprovalSheet: View {
     }
 
     var body: some View {
-        ZStack {
-            screenBg.ignoresSafeArea()
-
-            // Ambient Liquid Glass glow
-            RadialGradient(
-                colors: [
-                    Color.blue.opacity(colorScheme == .dark ? 0.28 : 0.14),
-                    Color.cyan.opacity(colorScheme == .dark ? 0.12 : 0.06),
-                    Color.clear
-                ],
-                center: .top,
-                startRadius: 20,
-                endRadius: 360
-            )
-            .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 16) {
-                        // Hero Connection Bridge
-                        VStack(spacing: 16) {
-                            HStack(spacing: 16) {
-                                dAppBadgeView
-                                    .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
-                                    .scaleEffect(appeared ? 1.0 : 0.8)
-
-                                ZStack {
-                                    if isConnectedAnim {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .font(.system(size: 30, weight: .bold))
-                                            .foregroundStyle(.green)
-                                            .transition(.scale.combined(with: .opacity))
-                                    } else {
-                                        HStack(spacing: 6) {
-                                            ForEach(0..<3, id: \.self) { idx in
-                                                Circle()
-                                                    .fill(Color.blue)
-                                                    .frame(width: 6, height: 6)
-                                                    .scaleEffect(beamPhase ? 1.25 : 0.75)
-                                                    .opacity(beamPhase ? 1.0 : 0.3)
-                                                    .animation(
-                                                        .easeInOut(duration: 0.65)
-                                                            .repeatForever(autoreverses: true)
-                                                            .delay(Double(idx) * 0.16),
-                                                        value: beamPhase
-                                                    )
-                                            }
-                                        }
-                                        .transition(.opacity)
-                                    }
-                                }
-                                .frame(width: 36, height: 36)
-
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [Color(red: 0.14, green: 0.15, blue: 0.19), Color.black],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .frame(width: 64, height: 64)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                                .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
-                                        )
-                                        .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
-
-                                    Image("gllit_symbol")
-                                        .resizable()
-                                        .renderingMode(.template)
-                                        .scaledToFit()
-                                        .foregroundStyle(.white)
-                                        .frame(width: 30, height: 30)
-                                }
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 18) {
+                    // Hero Connection Bridge
+                    VStack(spacing: 14) {
+                        HStack(spacing: 16) {
+                            dAppBadgeView
                                 .scaleEffect(appeared ? 1.0 : 0.8)
-                            }
-                            .animation(.spring(response: 0.36, dampingFraction: 0.75), value: appeared)
-                            .animation(.spring(response: 0.32, dampingFraction: 0.72), value: isConnectedAnim)
 
-                            VStack(spacing: 6) {
-                                Text(isConnectedAnim ? "Подключено к \(cleanDAppTitle)" : "Подключить \(cleanDAppTitle)?")
-                                    .font(.system(.title3, design: .rounded, weight: .bold))
-                                    .multilineTextAlignment(.center)
-                                    .contentTransition(.opacity)
-
-                                HStack(spacing: 5) {
-                                    Image(systemName: "checkmark.shield.fill")
-                                        .font(.caption2)
+                            ZStack {
+                                if isConnectedAnim {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 28, weight: .bold))
                                         .foregroundStyle(.green)
-                                    Text(domainText)
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 5)
-                                .background(.ultraThinMaterial, in: Capsule())
-                            }
-                        }
-                        .padding(.top, 26)
-                        .padding(.bottom, 6)
-
-                        // Dual Glass Card 1: Wallet
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("КОШЕЛЁК")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 4)
-
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [Color(red: 0.14, green: 0.15, blue: 0.19), Color.black],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .frame(width: 42, height: 42)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.7)
-                                        )
-                                    Image("gllit_symbol")
-                                        .resizable()
-                                        .renderingMode(.template)
-                                        .scaledToFit()
-                                        .foregroundStyle(.white)
-                                        .frame(width: 20, height: 20)
-                                }
-
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(walletName)
-                                            .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                        Text("W5")
-                                            .font(.caption2.weight(.bold).monospaced())
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(Color.green.opacity(0.16), in: Capsule())
-                                            .foregroundStyle(.green)
+                                        .transition(.scale.combined(with: .opacity))
+                                } else {
+                                    HStack(spacing: 5) {
+                                        ForEach(0..<3, id: \.self) { idx in
+                                            Circle()
+                                                .fill(Color.blue)
+                                                .frame(width: 6, height: 6)
+                                                .scaleEffect(beamPhase ? 1.2 : 0.75)
+                                                .opacity(beamPhase ? 1.0 : 0.3)
+                                                .animation(
+                                                    .easeInOut(duration: 0.6)
+                                                        .repeatForever(autoreverses: true)
+                                                        .delay(Double(idx) * 0.16),
+                                                    value: beamPhase
+                                                )
+                                        }
                                     }
-                                    Text(shortAddress)
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(.secondary)
+                                    .transition(.opacity)
                                 }
-
-                                Spacer()
-
-                                Text(String(format: "%.2f TON", tonBalance))
-                                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(.primary)
                             }
-                            .padding(14)
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.72), lineWidth: 0.8)
-                            )
-                        }
+                            .frame(width: 34, height: 34)
 
-                        // Dual Glass Card 2: Permissions
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("РАЗРЕШЕНИЯ")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 4)
-
-                            VStack(spacing: 0) {
-                                permissionRow(
-                                    icon: "eye.fill",
-                                    color: .blue,
-                                    title: "Просмотр адреса и баланса"
-                                )
-
-                                Divider().padding(.leading, 48)
-
-                                permissionRow(
-                                    icon: "signature",
-                                    color: .purple,
-                                    title: "Запрос подписи транзакций"
-                                )
-
-                                if hasTonProof {
-                                    Divider().padding(.leading, 48)
-                                    permissionRow(
-                                        icon: "checkmark.seal.fill",
-                                        color: .green,
-                                        title: "Подтверждение входа (ton_proof)"
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .fill(Color.black)
+                                    .frame(width: 60, height: 60)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
                                     )
-                                }
+                                Image("gllit_symbol")
+                                    .resizable()
+                                    .renderingMode(.template)
+                                    .scaledToFit()
+                                    .foregroundStyle(.white)
+                                    .frame(width: 28, height: 28)
                             }
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.72), lineWidth: 0.8)
-                            )
+                            .scaleEffect(appeared ? 1.0 : 0.8)
+                        }
+                        .animation(.spring(response: 0.35, dampingFraction: 0.76), value: appeared)
+                        .animation(.spring(response: 0.30, dampingFraction: 0.74), value: isConnectedAnim)
+
+                        VStack(spacing: 6) {
+                            Text(isConnectedAnim ? "Подключено к \(cleanDAppTitle)" : "Подключить \(cleanDAppTitle)?")
+                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .multilineTextAlignment(.center)
+                                .contentTransition(.opacity)
+
+                            HStack(spacing: 5) {
+                                Image(systemName: "checkmark.shield.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.green)
+                                Text(domainText)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 24)
-                }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+                    .sdkGlassCard(cornerRadius: 24)
 
-                // Dual Liquid Glass Bottom Action Buttons
+                    // Card 1: Wallet
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("КОШЕЛЁК")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12)
+
+                        HStack(spacing: 12) {
+                            Image(systemName: "wallet.pass.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 32, height: 32)
+                                .background(Color.blue.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(walletName)
+                                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                    Text("W5")
+                                        .font(.caption2.weight(.bold).monospaced())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.green.opacity(0.16), in: Capsule())
+                                        .foregroundStyle(.green)
+                                }
+                                Text(shortAddress)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            Text(String(format: "%.2f TON", tonBalance))
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(height: 60)
+                        .sdkGlassCard(cornerRadius: 22)
+                    }
+
+                    // Card 2: Permissions
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("РАЗРЕШЕНИЯ")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12)
+
+                        VStack(spacing: 0) {
+                            permissionRow(icon: "eye.fill", color: .blue, title: "Просмотр адреса и баланса")
+                            Divider().padding(.leading, 58)
+                            permissionRow(icon: "signature", color: .purple, title: "Запрос подписи транзакций")
+                            if hasTonProof {
+                                Divider().padding(.leading, 58)
+                                permissionRow(icon: "checkmark.seal.fill", color: .green, title: "Подтверждение входа (ton_proof)")
+                            }
+                        }
+                        .sdkGlassCard(cornerRadius: 22)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 20)
+            }
+            .background(screenBg.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 12) {
                     Button {
                         onCancel()
@@ -263,7 +199,7 @@ struct TonConnectApprovalSheet: View {
                             .font(.system(.body, design: .rounded, weight: .semibold))
                             .foregroundStyle(.primary)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 52)
+                            .frame(height: 50)
                     }
                     .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .clear))
                     .disabled(isConnectedAnim)
@@ -276,7 +212,7 @@ struct TonConnectApprovalSheet: View {
                         withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
                             isConnectedAnim = true
                         }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.50) {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                             onApprove()
                         }
                     } label: {
@@ -284,22 +220,29 @@ struct TonConnectApprovalSheet: View {
                             Image(systemName: isConnectedAnim ? "checkmark.circle.fill" : "link")
                             Text(isConnectedAnim ? "Подключено" : "Подключить")
                         }
-                        .font(.system(.body, design: .rounded, weight: .bold))
+                        .font(.system(.body, design: .rounded, weight: .semibold))
                         .foregroundStyle(isConnectedAnim ? .green : .blue)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 52)
+                        .frame(height: 50)
                     }
                     .buttonStyle(TrueGlassCapsuleButtonStyle(tint: isConnectedAnim ? .green : .blue))
                     .disabled(isConnectedAnim)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 16)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
             }
-        }
-        .onAppear {
-            appeared = true
-            beamPhase = true
+            .navigationTitle("TON Connect")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Закрыть") { onCancel() }
+                }
+            }
+            .onAppear {
+                appeared = true
+                beamPhase = true
+            }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -308,20 +251,20 @@ struct TonConnectApprovalSheet: View {
     private func permissionRow(icon: String, color: Color, title: String) -> some View {
         HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(color.opacity(0.16))
-                    .frame(width: 30, height: 30)
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(color.gradient)
+                    .frame(width: 29, height: 29)
                 Image(systemName: icon)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(color)
+                    .foregroundStyle(.white)
             }
             Text(title)
-                .font(.system(.subheadline, design: .rounded, weight: .medium))
+                .font(.system(.subheadline, design: .rounded))
                 .foregroundStyle(.primary)
             Spacer()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .frame(height: 50)
     }
 
     @ViewBuilder
@@ -330,19 +273,15 @@ struct TonConnectApprovalSheet: View {
             Image(asset)
                 .resizable()
                 .scaledToFill()
-                .frame(width: 64, height: 64)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
-                )
+                .frame(width: 60, height: 60)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         } else {
             ZStack {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Color.blue.gradient)
-                    .frame(width: 64, height: 64)
+                    .frame(width: 60, height: 60)
                 Text(String(cleanDAppTitle.prefix(1)).uppercased())
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
             }
         }
@@ -371,136 +310,90 @@ struct TonConnectTxApprovalSheet: View {
     }
 
     var body: some View {
-        ZStack {
-            screenBg.ignoresSafeArea()
-
-            // Ambient Liquid Glass glow
-            RadialGradient(
-                colors: [
-                    Color.blue.opacity(colorScheme == .dark ? 0.28 : 0.14),
-                    Color.indigo.opacity(colorScheme == .dark ? 0.14 : 0.06),
-                    Color.clear
-                ],
-                center: .top,
-                startRadius: 20,
-                endRadius: 340
-            )
-            .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 16) {
-                        // Hero Payment Glass Card
-                        VStack(spacing: 12) {
-                            ZStack {
-                                Circle()
-                                    .fill(Color.blue.opacity(colorScheme == .dark ? 0.22 : 0.12))
-                                    .frame(width: 66, height: 66)
-                                    .overlay(
-                                        Circle()
-                                            .strokeBorder(Color.blue.opacity(0.35), lineWidth: 1)
-                                    )
-                                Image(systemName: "signature")
-                                    .font(.system(size: 28, weight: .semibold))
-                                    .foregroundStyle(.blue)
-                            }
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 18) {
+                    // Hero Payment Glass Card
+                    VStack(spacing: 10) {
+                        Image(systemName: "signature")
+                            .font(.system(size: 30, weight: .semibold))
+                            .foregroundStyle(.blue)
+                            .frame(width: 56, height: 56)
+                            .background(Color.blue.opacity(0.14), in: Circle())
                             .scaleEffect(appeared ? 1.0 : 0.8)
-                            .animation(.spring(response: 0.35, dampingFraction: 0.75), value: appeared)
+                            .animation(.spring(response: 0.34, dampingFraction: 0.75), value: appeared)
 
-                            VStack(spacing: 4) {
-                                Text("Подтвердить оплату")
-                                    .font(.system(.title3, design: .rounded, weight: .bold))
-                                Text("Запрос от \(dAppName) · W5")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.secondary)
-                            }
+                        Text("Подтвердить оплату")
+                            .font(.system(.title3, design: .rounded, weight: .bold))
 
-                            Text(String(format: "%.4f TON", totalTonAmount))
-                                .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
-                                .foregroundStyle(.primary)
-                                .padding(.top, 2)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 22)
-                        .padding(.horizontal, 16)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.72), lineWidth: 0.8)
-                        )
-                        .padding(.top, 20)
+                        Text("Запрос от \(dAppName) · W5")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
 
-                        // Transaction Details Glass Card
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("ДЕТАЛИ ТРАНЗАКЦИИ")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 4)
+                        Text(String(format: "%.4f TON", totalTonAmount))
+                            .font(.system(size: 32, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.primary)
+                            .padding(.top, 4)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
+                    .sdkGlassCard(cornerRadius: 24)
 
-                            VStack(spacing: 0) {
-                                ForEach(Array(messages.enumerated()), id: \.element.id) { idx, msg in
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        HStack {
-                                            Text(String(format: "%.4f TON", Double(msg.amountNanotons) / 1_000_000_000.0))
-                                                .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
-                                            Spacer()
-                                            if msg.payloadBase64 != nil {
-                                                Text("Payload")
-                                                    .font(.caption2.weight(.bold))
-                                                    .padding(.horizontal, 8)
-                                                    .padding(.vertical, 3)
-                                                    .background(Color.blue.opacity(0.16), in: Capsule())
-                                                    .foregroundStyle(.blue)
-                                            }
-                                        }
+                    // Transaction Details Glass Card
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("ДЕТАЛИ")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12)
 
-                                        HStack(spacing: 6) {
-                                            Image(systemName: "arrow.up.right.circle.fill")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                            Text(msg.address)
-                                                .font(.caption.monospaced())
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
-                                                .truncationMode(.middle)
+                        VStack(spacing: 0) {
+                            ForEach(Array(messages.enumerated()), id: \.element.id) { idx, msg in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(String(format: "%.4f TON", Double(msg.amountNanotons) / 1_000_000_000.0))
+                                            .font(.headline.monospacedDigit())
+                                        Spacer()
+                                        if msg.payloadBase64 != nil {
+                                            Text("Payload")
+                                                .font(.caption2.weight(.semibold))
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 3)
+                                                .background(Color.blue.opacity(0.14), in: Capsule())
+                                                .foregroundStyle(.blue)
                                         }
                                     }
-                                    .padding(14)
+                                    Text(msg.address)
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 12)
 
-                                    if idx < messages.count - 1 {
-                                        Divider().padding(.leading, 14)
-                                    }
+                                if idx < messages.count - 1 {
+                                    Divider().padding(.leading, 16)
                                 }
                             }
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.72), lineWidth: 0.8)
-                            )
                         }
-
-                        if let errorText {
-                            HStack(spacing: 8) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(.red)
-                                Text(errorText)
-                                    .font(.caption)
-                                    .foregroundStyle(.red)
-                                Spacer()
-                            }
-                            .padding(14)
-                            .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .strokeBorder(Color.red.opacity(0.3), lineWidth: 0.8)
-                            )
-                        }
+                        .sdkGlassCard(cornerRadius: 22)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 24)
-                }
 
-                // Dual Liquid Glass Bottom Action Buttons
+                    if let errorText {
+                        Text(errorText)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .sdkGlassCard(cornerRadius: 16)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 20)
+            }
+            .background(screenBg.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 12) {
                     Button {
                         onReject()
@@ -509,7 +402,7 @@ struct TonConnectTxApprovalSheet: View {
                             .font(.system(.body, design: .rounded, weight: .semibold))
                             .foregroundStyle(.red)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 52)
+                            .frame(height: 50)
                     }
                     .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .red))
                     .disabled(isSending)
@@ -524,25 +417,30 @@ struct TonConnectTxApprovalSheet: View {
                             if isSending {
                                 ProgressView()
                                     .tint(.blue)
-                            } else {
-                                Image(systemName: "checkmark.shield.fill")
                             }
                             Text(isSending ? "Отправка..." : "Оплатить")
                         }
-                        .font(.system(.body, design: .rounded, weight: .bold))
+                        .font(.system(.body, design: .rounded, weight: .semibold))
                         .foregroundStyle(.blue)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 52)
+                        .frame(height: 50)
                     }
                     .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
                     .disabled(isSending)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 16)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
             }
+            .navigationTitle("dApp Запрос")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Отклонить", role: .destructive) { onReject() }
+                }
+            }
+            .onAppear { appeared = true }
         }
-        .onAppear { appeared = true }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }

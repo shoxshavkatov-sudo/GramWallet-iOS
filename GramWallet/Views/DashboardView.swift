@@ -458,50 +458,21 @@ struct DashboardView: View {
                     .offset(y: appeared ? 0 : 22)
                     .opacity(appeared ? 1 : 0)
 
-                    // NFT & .ton Domains Collection (always visible)
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Коллекция NFT")
-                                .font(.system(.footnote, design: .rounded, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .textCase(.uppercase)
-                            Spacer()
-                            Text("\(viewModel.nfts.count)")
-                                .font(.caption.weight(.bold).monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.horizontal, 4)
-
-                        if viewModel.nfts.isEmpty {
-                            HStack(spacing: 14) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(Color.blue.opacity(colorScheme == .dark ? 0.16 : 0.10))
-                                        .frame(width: 48, height: 48)
-                                    Image(systemName: "sparkles.rectangle.stack.fill")
-                                        .font(.system(size: 20, weight: .semibold))
-                                        .foregroundStyle(.blue)
-                                }
-
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("Нет NFT и .ton доменов")
-                                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                                        .foregroundStyle(.primary)
-                                    Text("Юзернеймы Fragment, подарки и коллекции TON появятся здесь")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                }
-
-                                Spacer(minLength: 0)
+                    // NFT & .ton Domains Collection (shown when user has NFTs / Fragment usernames)
+                    if !viewModel.nfts.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Коллекция NFT")
+                                    .font(.system(.footnote, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                                    .textCase(.uppercase)
+                                Spacer()
+                                Text("\(viewModel.nfts.count)")
+                                    .font(.caption.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(.secondary)
                             }
-                            .padding(14)
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
-                            )
-                        } else {
+                            .padding(.horizontal, 4)
+
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {
                                     ForEach(viewModel.nfts) { nft in
@@ -540,11 +511,7 @@ struct DashboardView: View {
                                         }
                                         .padding(8)
                                         .frame(width: 134)
-                                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
-                                        )
+                                        .sdkGlassCard(cornerRadius: 20)
                                     }
                                 }
                             }
@@ -665,11 +632,12 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Tab 2: Settings (Telegram & Liquid Glass Animated Theme)
+    // MARK: - Tab 2: Settings (Uniform iOS 26 SDK Liquid Glass)
     private var settingsTab: some View {
         NavigationStack {
-            List {
-                Section {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 18) {
+                    // Profile Glass Card
                     NavigationLink {
                         ProfileView(avatarImage: $avatarImage) { img in
                             saveAvatarToDisk(img)
@@ -680,340 +648,404 @@ struct DashboardView: View {
                                 Image(uiImage: avatarImage)
                                     .resizable()
                                     .scaledToFill()
-                                    .frame(width: 58, height: 58)
+                                    .frame(width: 54, height: 54)
                                     .clipShape(Circle())
-                                    .liquidGlassAvatarRing(lineWidth: 3)
-                                    .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
+                                    .liquidGlassAvatarRing(lineWidth: 2.5)
                             } else {
                                 Circle()
                                     .fill(
                                         LinearGradient(
-                                            colors: [
-                                                Color(red: 0.16, green: 0.67, blue: 0.93),
-                                                Color(red: 0.13, green: 0.35, blue: 0.85)
-                                            ],
+                                            colors: [Color(red: 0.14, green: 0.15, blue: 0.19), Color.black],
                                             startPoint: .topLeading,
                                             endPoint: .bottomTrailing
                                         )
                                     )
-                                    .frame(width: 58, height: 58)
+                                    .frame(width: 54, height: 54)
                                     .overlay(
                                         Text(String(profileName.prefix(1)).uppercased())
-                                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                                            .font(.system(size: 21, weight: .bold, design: .rounded))
                                             .foregroundStyle(.white)
                                     )
-                                    .liquidGlassAvatarRing(lineWidth: 3)
-                                    .shadow(color: Color.blue.opacity(0.25), radius: 8, y: 4)
+                                    .liquidGlassAvatarRing(lineWidth: 2.5)
                             }
 
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 Text(profileName)
                                     .font(.system(.headline, design: .rounded, weight: .bold))
                                     .foregroundStyle(.primary)
-                                HStack(spacing: 6) {
-                                    Text(viewModel.friendlyAddress.isEmpty ? "Настроить профиль" : shortAddress(viewModel.friendlyAddress))
-                                        .font(.system(.caption, design: .monospaced, weight: .medium))
-                                        .foregroundStyle(Color(red: 0.16, green: 0.60, blue: 0.92))
-                                    Text("•")
-                                        .font(.caption2)
-                                        .foregroundStyle(.tertiary)
-                                    Text(viewModel.activeWalletName)
-                                        .font(.system(.caption, design: .rounded, weight: .semibold))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
+                                Text(viewModel.friendlyAddress.isEmpty ? "Настроить профиль" : shortAddress(viewModel.friendlyAddress))
+                                    .font(.system(.caption, design: .monospaced, weight: .medium))
+                                    .foregroundStyle(.secondary)
                             }
-                        }
-                        .padding(.vertical, 5)
-                    }
-                }
-                .listRowBackground(rowBg)
 
-                Section {
-                    NavigationLink {
-                        WalletsManagementView(
-                            onCreateWallet: {
-                                if let words = viewModel.generatePendingMnemonic() {
-                                    newWalletWords = words
-                                    showAddSeedBackup = true
-                                }
-                            },
-                            onImportWallet: {
-                                importSeedText = ""
-                                showImportWallet = true
-                            }
-                        )
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "wallet.pass.fill", color: .indigo)
-                            Text("Кошельки")
-                                .foregroundStyle(.primary)
                             Spacer()
-                            Text(viewModel.activeWalletName)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
 
-                    NavigationLink {
-                        ConnectedDAppsView()
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "link.circle.fill", color: .blue)
-                            Text("Подключенные приложения dApp")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if !viewModel.tonConnect.sessions.isEmpty {
-                                Text("\(viewModel.tonConnect.sessions.count)")
-                                    .font(.caption.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Color.green)
-                                    .clipShape(Capsule())
-                                    .transition(.scale.combined(with: .opacity))
-                            }
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                        .sdkGlassCard(cornerRadius: 22)
                     }
+                    .buttonStyle(.plain)
 
-                    NavigationLink {
-                        WalletVersionSettingsView()
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "cpu.fill", color: .purple)
-                            Text("Версия контракта")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Text(viewModel.walletVersion.shortBadge)
-                                .font(.subheadline.weight(.semibold).monospaced())
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    NavigationLink {
-                        AddressBookSettingsView()
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "person.2.fill", color: .orange)
-                            Text("Адресная книга")
-                                .foregroundStyle(.primary)
-                        }
-                    }
-                }
-                .listRowBackground(rowBg)
-
-                Section("Оформление и безопасность") {
-                    Picker(selection: $cardDisplayCurrency) {
-                        Text("GRAM").tag("GRAM")
-                        Text("TON").tag("TON")
-                        Text("USD").tag("USD")
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "creditcard.fill", color: .teal)
-                                .symbolEffect(.bounce, value: cardDisplayCurrency)
-                            Text("Валюта на карте")
-                        }
-                    }
-
-                    Picker(selection: $appThemeRaw) {
-                        ForEach(AppTheme.allCases) { theme in
-                            Text(theme.rawValue).tag(theme.rawValue)
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "circle.lefthalf.filled", color: .indigo)
-                                .symbolEffect(.bounce, value: appThemeRaw)
-                            Text("Тема")
-                        }
-                    }
-
-                    Picker(selection: $alternateAppIcon) {
-                        Text("Классика").tag("Classic")
-                        Text("Тёмная").tag("DarkIcon")
-                        Text("Неон").tag("NeonIcon")
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "app.badge.fill", color: .pink)
-                                .symbolEffect(.bounce, value: alternateAppIcon)
-                            Text("Иконка приложения")
-                        }
-                    }
-                    .onChange(of: alternateAppIcon) { _, newIcon in
-                        let iconName: String? = (newIcon == "Classic") ? nil : newIcon
-                        if UIApplication.shared.supportsAlternateIcons {
-                            UIApplication.shared.setAlternateIconName(iconName)
-                        }
-                    }
-
-                    Toggle(isOn: $shakeToHideEnabled.animation(.spring(response: 0.3, dampingFraction: 0.78))) {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "iphone.radiowaves.left.and.right", color: .cyan)
-                                .symbolEffect(.bounce, value: shakeToHideEnabled)
-                            Text("Встряхнуть для скрытия")
-                        }
-                    }
-
-                    Toggle(isOn: Binding(
-                        get: { lockManager.requireAuthForTransactions },
-                        set: { newVal in
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
-                                lockManager.setRequireAuthForTransactions(newVal)
-                            }
-                        }
-                    )) {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "checkmark.shield.fill", color: .mint)
-                                .symbolEffect(.bounce, value: lockManager.requireAuthForTransactions)
-                            Text("Face ID для транзакций")
-                        }
-                    }
-
-                    Toggle(isOn: Binding(
-                        get: { lockManager.pinEnabled },
-                        set: { newValue in
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                                if newValue {
-                                    showSetPin = true
-                                } else {
-                                    lockManager.disableLock()
+                    // Wallets & dApps Glass Group
+                    VStack(spacing: 0) {
+                        NavigationLink {
+                            WalletsManagementView(
+                                onCreateWallet: {
+                                    if let words = viewModel.generatePendingMnemonic() {
+                                        newWalletWords = words
+                                        showAddSeedBackup = true
+                                    }
+                                },
+                                onImportWallet: {
+                                    importSeedText = ""
+                                    showImportWallet = true
                                 }
-                            }
+                            )
+                        } label: {
+                            settingsNavRow(
+                                icon: "wallet.pass.fill",
+                                color: .indigo,
+                                title: "Кошельки",
+                                detail: viewModel.activeWalletName
+                            )
                         }
-                    )) {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "lock.fill", color: .blue)
-                                .symbolEffect(.bounce, value: lockManager.pinEnabled)
-                            Text("PIN-код (4 цифры)")
-                        }
-                    }
+                        .buttonStyle(.plain)
 
-                    if lockManager.pinEnabled {
-                        Toggle(isOn: Binding(
-                            get: { lockManager.faceIDEnabled },
-                            set: { newVal in
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
-                                    lockManager.setFaceID(newVal)
-                                }
-                            }
-                        )) {
+                        Divider().padding(.leading, 58)
+
+                        NavigationLink {
+                            ConnectedDAppsView()
+                        } label: {
                             HStack(spacing: 12) {
-                                iosIconBadge(icon: "faceid", color: .green)
-                                    .symbolEffect(.bounce, value: lockManager.faceIDEnabled)
-                                Text("Вход по Face ID")
+                                iosIconBadge(icon: "link.circle.fill", color: .blue)
+                                Text("Подключенные dApp")
+                                    .font(.system(.body, design: .rounded))
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                if !viewModel.tonConnect.sessions.isEmpty {
+                                    Text("\(viewModel.tonConnect.sessions.count)")
+                                        .font(.caption.weight(.bold).monospacedDigit())
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Color.green, in: Capsule())
+                                }
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                             }
+                            .padding(.horizontal, 16)
+                            .frame(height: 52)
                         }
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .buttonStyle(.plain)
+
+                        Divider().padding(.leading, 58)
+
+                        NavigationLink {
+                            WalletVersionSettingsView()
+                        } label: {
+                            settingsNavRow(
+                                icon: "cpu.fill",
+                                color: .purple,
+                                title: "Версия контракта",
+                                detail: viewModel.walletVersion.shortBadge
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().padding(.leading, 58)
+
+                        NavigationLink {
+                            AddressBookSettingsView()
+                        } label: {
+                            settingsNavRow(
+                                icon: "person.2.fill",
+                                color: .orange,
+                                title: "Адресная книга",
+                                detail: nil
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .sdkGlassCard(cornerRadius: 22)
+
+                    // Appearance & Security Glass Group
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("ОФОРМЛЕНИЕ И БЕЗОПАСНОСТЬ")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12)
+
+                        VStack(spacing: 0) {
+                            settingsPickerRow(icon: "creditcard.fill", color: .teal, title: "Валюта на карте") {
+                                Picker("", selection: $cardDisplayCurrency) {
+                                    Text("GRAM").tag("GRAM")
+                                    Text("TON").tag("TON")
+                                    Text("USD").tag("USD")
+                                }
+                                .labelsHidden()
+                                .tint(.secondary)
+                            }
+
+                            Divider().padding(.leading, 58)
+
+                            settingsPickerRow(icon: "circle.lefthalf.filled", color: .indigo, title: "Тема") {
+                                Picker("", selection: $appThemeRaw) {
+                                    ForEach(AppTheme.allCases) { theme in
+                                        Text(theme.rawValue).tag(theme.rawValue)
+                                    }
+                                }
+                                .labelsHidden()
+                                .tint(.secondary)
+                            }
+
+                            Divider().padding(.leading, 58)
+
+                            settingsPickerRow(icon: "app.badge.fill", color: .pink, title: "Иконка приложения") {
+                                Picker("", selection: $alternateAppIcon) {
+                                    Text("Классика").tag("Classic")
+                                    Text("Тёмная").tag("DarkIcon")
+                                    Text("Неон").tag("NeonIcon")
+                                }
+                                .labelsHidden()
+                                .tint(.secondary)
+                            }
+                            .onChange(of: alternateAppIcon) { _, newIcon in
+                                let iconName: String? = (newIcon == "Classic") ? nil : newIcon
+                                if UIApplication.shared.supportsAlternateIcons {
+                                    UIApplication.shared.setAlternateIconName(iconName)
+                                }
+                            }
+
+                            Divider().padding(.leading, 58)
+
+                            settingsToggleRow(
+                                icon: "iphone.radiowaves.left.and.right",
+                                color: .cyan,
+                                title: "Встряхнуть для скрытия",
+                                isOn: $shakeToHideEnabled
+                            )
+
+                            Divider().padding(.leading, 58)
+
+                            settingsToggleRow(
+                                icon: "checkmark.shield.fill",
+                                color: .mint,
+                                title: "Face ID для транзакций",
+                                isOn: Binding(
+                                    get: { lockManager.requireAuthForTransactions },
+                                    set: { lockManager.setRequireAuthForTransactions($0) }
+                                )
+                            )
+
+                            Divider().padding(.leading, 58)
+
+                            settingsToggleRow(
+                                icon: "lock.fill",
+                                color: .blue,
+                                title: "PIN-код (4 цифры)",
+                                isOn: Binding(
+                                    get: { lockManager.pinEnabled },
+                                    set: { newValue in
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                            if newValue {
+                                                showSetPin = true
+                                            } else {
+                                                lockManager.disableLock()
+                                            }
+                                        }
+                                    }
+                                )
+                            )
+
+                            if lockManager.pinEnabled {
+                                Divider().padding(.leading, 58)
+
+                                settingsToggleRow(
+                                    icon: "faceid",
+                                    color: .green,
+                                    title: "Вход по Face ID",
+                                    isOn: Binding(
+                                        get: { lockManager.faceIDEnabled },
+                                        set: { lockManager.setFaceID($0) }
+                                    )
+                                )
+                            }
+
+                            Divider().padding(.leading, 58)
+
+                            Button {
+                                showSeed = true
+                            } label: {
+                                settingsNavRow(
+                                    icon: "key.fill",
+                                    color: .orange,
+                                    title: "Секретная фраза (24 слова)",
+                                    detail: nil
+                                )
+                            }
+                            .buttonStyle(.plain)
+
+                            Divider().padding(.leading, 58)
+
+                            settingsToggleRow(
+                                icon: "hand.tap.fill",
+                                color: .purple,
+                                title: "Тактильный отклик",
+                                isOn: $hapticsEnabled
+                            )
+                        }
+                        .sdkGlassCard(cornerRadius: 22)
                     }
 
-                    Button {
-                        showSeed = true
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "key.fill", color: .orange)
-                            Text("Секретная фраза (24 слова)")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .buttonStyle(TelegramRowPressStyle())
+                    // Legal Glass Group
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("ПРАВОВАЯ ИНФОРМАЦИЯ")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12)
 
-                    Toggle(isOn: $hapticsEnabled.animation(.spring(response: 0.3, dampingFraction: 0.78))) {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "hand.tap.fill", color: .purple)
-                                .symbolEffect(.bounce, value: hapticsEnabled)
-                            Text("Тактильный отклик")
-                        }
-                    }
-                }
-                .listRowBackground(rowBg)
+                        VStack(spacing: 0) {
+                            Button {
+                                selectedLegal = LegalSheetItem(
+                                    title: "Используйте ответственно",
+                                    icon: "exclamationmark.shield.fill",
+                                    iconColor: .orange,
+                                    items: LegalContent.useResponsibly
+                                )
+                            } label: {
+                                settingsNavRow(
+                                    icon: "exclamationmark.shield.fill",
+                                    color: .orange,
+                                    title: "Используйте ответственно",
+                                    detail: nil
+                                )
+                            }
+                            .buttonStyle(.plain)
 
-                Section("Правовая информация") {
-                    Button {
-                        selectedLegal = LegalSheetItem(
-                            title: "Используйте ответственно",
-                            icon: "exclamationmark.shield.fill",
-                            iconColor: .orange,
-                            items: LegalContent.useResponsibly
-                        )
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "exclamationmark.shield.fill", color: .orange)
-                            Text("Используйте ответственно")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .buttonStyle(TelegramRowPressStyle())
+                            Divider().padding(.leading, 58)
 
-                    Button {
-                        selectedLegal = LegalSheetItem(
-                            title: "Условия использования",
-                            icon: "doc.text.fill",
-                            iconColor: .blue,
-                            items: LegalContent.termsOfUse
-                        )
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "doc.text.fill", color: .blue)
-                            Text("Условия использования")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .buttonStyle(TelegramRowPressStyle())
+                            Button {
+                                selectedLegal = LegalSheetItem(
+                                    title: "Условия использования",
+                                    icon: "doc.text.fill",
+                                    iconColor: .blue,
+                                    items: LegalContent.termsOfUse
+                                )
+                            } label: {
+                                settingsNavRow(
+                                    icon: "doc.text.fill",
+                                    color: .blue,
+                                    title: "Условия использования",
+                                    detail: nil
+                                )
+                            }
+                            .buttonStyle(.plain)
 
-                    Button {
-                        selectedLegal = LegalSheetItem(
-                            title: "Политика конфиденциальности",
-                            icon: "hand.raised.fill",
-                            iconColor: .purple,
-                            items: LegalContent.privacyPolicy
-                        )
-                    } label: {
-                        HStack(spacing: 12) {
-                            iosIconBadge(icon: "hand.raised.fill", color: .purple)
-                            Text("Политика конфиденциальности")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .buttonStyle(TelegramRowPressStyle())
-                }
-                .listRowBackground(rowBg)
+                            Divider().padding(.leading, 58)
 
-                Section {
+                            Button {
+                                selectedLegal = LegalSheetItem(
+                                    title: "Политика конфиденциальности",
+                                    icon: "hand.raised.fill",
+                                    iconColor: .purple,
+                                    items: LegalContent.privacyPolicy
+                                )
+                            } label: {
+                                settingsNavRow(
+                                    icon: "hand.raised.fill",
+                                    color: .purple,
+                                    title: "Политика конфиденциальности",
+                                    detail: nil
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .sdkGlassCard(cornerRadius: 22)
+                    }
+
+                    // Logout Glass Card
                     Button(role: .destructive) {
                         viewModel.logout()
                     } label: {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "rectangle.portrait.and.arrow.right", color: .red)
                             Text("Выйти из всех кошельков")
+                                .font(.system(.body, design: .rounded, weight: .medium))
+                                .foregroundStyle(.red)
+                            Spacer()
                         }
+                        .padding(.horizontal, 16)
+                        .frame(height: 52)
+                        .sdkGlassCard(cornerRadius: 22)
                     }
+                    .buttonStyle(.plain)
                 }
-                .listRowBackground(rowBg)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
             }
-            .listStyle(.insetGrouped)
-            .listSectionSpacing(12)
-            .scrollContentBackground(.hidden)
             .contentMargins(.bottom, 104, for: .scrollContent)
             .background(screenBg.ignoresSafeArea())
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.large)
         }
+    }
+
+    private func settingsNavRow(icon: String, color: Color, title: String, detail: String?) -> some View {
+        HStack(spacing: 12) {
+            iosIconBadge(icon: icon, color: color)
+            Text(title)
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Spacer()
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 52)
+        .contentShape(Rectangle())
+    }
+
+    private func settingsToggleRow(icon: String, color: Color, title: String, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 12) {
+            iosIconBadge(icon: icon, color: color)
+            Text(title)
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Spacer()
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 52)
+    }
+
+    private func settingsPickerRow<Content: View>(icon: String, color: Color, title: String, @ViewBuilder picker: () -> Content) -> some View {
+        HStack(spacing: 12) {
+            iosIconBadge(icon: icon, color: color)
+            Text(title)
+                .font(.system(.body, design: .rounded))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Spacer()
+            picker()
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 52)
     }
 
     // MARK: - Add / Import Wallet Sheets
