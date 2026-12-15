@@ -198,7 +198,7 @@ struct WalletCardTheme: Sendable {
     }
 }
 
-/// Pure 3D Obsidian Black wallet card with animated GLLIT logo.
+/// Telegram Wallet-inspired vibrant blue card with animated specular glow, shimmer, and GLLIT emblem.
 struct FlippingBlackWalletCard: View {
     let walletId: UUID
     let cardIndex: Int
@@ -213,163 +213,230 @@ struct FlippingBlackWalletCard: View {
     @State private var copied = false
     @State private var logoPulse = false
     @State private var tiltPhase = false
+    @State private var shimmerOffset: CGFloat = -1.2
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
         ZStack {
-            // Deep 3D Black Obsidian base
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            // Telegram Wallet signature blue gradient
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.09, green: 0.10, blue: 0.12),
-                            Color(red: 0.04, green: 0.04, blue: 0.05),
-                            Color.black
+                            Color(red: 0.16, green: 0.67, blue: 0.93), // #2AABEE Telegram Blue
+                            Color(red: 0.07, green: 0.51, blue: 0.89), // #1282E3
+                            Color(red: 0.13, green: 0.33, blue: 0.82)  // #2154D1 Deep Royal
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
-                // 3D top specular bevel & depth
+                // Animated ambient sky glow
                 .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .fill(
                             RadialGradient(
                                 colors: [
-                                    Color.white.opacity(0.11),
-                                    Color.white.opacity(0.02),
+                                    Color.cyan.opacity(0.35),
+                                    Color.white.opacity(0.08),
                                     Color.clear
                                 ],
-                                center: UnitPoint(x: tiltPhase ? 0.25 : 0.75, y: 0.12),
+                                center: UnitPoint(x: tiltPhase ? 0.20 : 0.80, y: 0.15),
                                 startRadius: 10,
-                                endRadius: 240
+                                endRadius: 230
                             )
                         )
                         .allowsHitTesting(false)
                 )
-                // Subtle GLLIT watermark
-                .overlay(alignment: .bottomTrailing) {
-                    Image("gllit_symbol")
-                        .resizable()
-                        .renderingMode(.template)
-                        .scaledToFit()
-                        .foregroundStyle(Color.white.opacity(0.04))
-                        .frame(width: 120, height: 120)
-                        .offset(x: 16, y: 16)
-                        .allowsHitTesting(false)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                // 3D metallic rim
+                // Subtle diagonal glass shimmer sweep
                 .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    GeometryReader { geo in
+                        LinearGradient(
+                            colors: [
+                                Color.clear,
+                                Color.white.opacity(0.14),
+                                Color.clear
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        .frame(width: geo.size.width * 0.45)
+                        .rotationEffect(.degrees(22))
+                        .offset(x: shimmerOffset * geo.size.width)
+                    }
+                    .allowsHitTesting(false)
+                )
+                // Telegram-style decorative geometric arcs & paperplane watermark
+                .overlay(alignment: .bottomTrailing) {
+                    ZStack {
+                        Circle()
+                            .stroke(Color.white.opacity(0.07), lineWidth: 1.5)
+                            .frame(width: 150, height: 150)
+                            .offset(x: 34, y: 34)
+                        Circle()
+                            .stroke(Color.white.opacity(0.05), lineWidth: 1.5)
+                            .frame(width: 210, height: 210)
+                            .offset(x: 34, y: 34)
+                        Image(systemName: "paperplane.fill")
+                            .font(.system(size: 88, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.07))
+                            .rotationEffect(.degrees(-12))
+                            .offset(x: 16, y: 18)
+                    }
+                    .allowsHitTesting(false)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                // Crisp frosted inner rim
+                .overlay(
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .strokeBorder(
                             LinearGradient(
                                 colors: [
-                                    Color.white.opacity(0.28),
-                                    Color.white.opacity(0.08),
-                                    Color.white.opacity(0.03)
+                                    Color.white.opacity(0.45),
+                                    Color.white.opacity(0.16),
+                                    Color.white.opacity(0.06)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
-                            lineWidth: 1.1
+                            lineWidth: 1.0
                         )
                 )
+                .shadow(color: Color(red: 0.10, green: 0.50, blue: 0.90).opacity(0.30), radius: 16, x: 0, y: 8)
 
             VStack(alignment: .leading, spacing: 0) {
+                // Top row: Wallet name + version pill + eye toggle
                 HStack(spacing: 8) {
                     Button {
                         onRename?()
                     } label: {
                         HStack(spacing: 5) {
                             Text(walletName)
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color.white.opacity(0.90))
+                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
                                 .lineLimit(1)
                             if onRename != nil {
                                 Image(systemName: "pencil")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(Color.white.opacity(0.45))
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(Color.white.opacity(0.65))
                             }
                         }
                     }
                     .buttonStyle(.plain)
 
+                    if !versionBadge.isEmpty {
+                        Text(versionBadge)
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.white.opacity(0.18), in: Capsule())
+                    }
+
                     Spacer()
-                }
-
-                Spacer()
-
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(heroBalance)
-                        .font(.system(size: 38, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .contentTransition(.numericText())
-                        .blur(radius: hideBalance ? 14 : 0)
-                        .animation(.spring(response: 0.32, dampingFraction: 0.8), value: heroBalance)
-                        .animation(.spring(response: 0.28, dampingFraction: 0.78), value: hideBalance)
 
                     Button {
+                        if hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
                             hideBalance.toggle()
                         }
                     } label: {
                         Image(systemName: hideBalance ? "eye.slash.fill" : "eye.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.white.opacity(0.55))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(width: 30, height: 30)
+                            .background(Color.white.opacity(0.18), in: Circle())
                     }
                     .buttonStyle(.plain)
                 }
 
                 Spacer()
 
+                // Center: Telegram Wallet style balance
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Баланс кошелька")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(Color.white.opacity(0.75))
+
+                    Text(heroBalance)
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .contentTransition(.numericText())
+                        .blur(radius: hideBalance ? 14 : 0)
+                        .animation(.spring(response: 0.32, dampingFraction: 0.8), value: heroBalance)
+                        .animation(.spring(response: 0.28, dampingFraction: 0.78), value: hideBalance)
+                }
+
+                Spacer()
+
+                // Bottom row: Address pill + GLLIT / Telegram emblem
                 HStack {
                     Button {
                         UIPasteboard.general.string = address
-                        copied = true
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) {
+                            copied = true
+                        }
                         if hapticsEnabled {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                            copied = false
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                copied = false
+                            }
                         }
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                                .font(.caption2)
+                                .font(.caption2.weight(.semibold))
                             Text(copied ? "Скопировано!" : shortAddress)
-                                .font(.caption.monospaced())
+                                .font(.caption.monospaced().weight(.medium))
                         }
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 5)
-                        .foregroundStyle(copied ? .green : Color.white.opacity(0.88))
-                        .background(Color.white.opacity(0.11))
-                        .clipShape(Capsule())
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .foregroundStyle(copied ? Color(red: 0.72, green: 1.0, blue: 0.80) : .white)
+                        .background(
+                            Capsule()
+                                .fill(copied ? Color.green.opacity(0.28) : Color.white.opacity(0.18))
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.6)
+                        )
                     }
                     .buttonStyle(.plain)
 
                     Spacer()
 
-                    Image("gllit_symbol")
-                        .resizable()
-                        .renderingMode(.template)
-                        .scaledToFit()
-                        .foregroundStyle(.white)
-                        .frame(width: 32, height: 32)
-                        .scaleEffect(logoPulse ? 1.08 : 0.96)
-                        .opacity(logoPulse ? 1.0 : 0.82)
-                        .rotationEffect(.degrees(logoPulse ? 4 : -4))
+                    HStack(spacing: 6) {
+                        Image("gllit_symbol")
+                            .resizable()
+                            .renderingMode(.template)
+                            .scaledToFit()
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .scaleEffect(logoPulse ? 1.08 : 0.96)
+                            .opacity(logoPulse ? 1.0 : 0.88)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.white.opacity(0.16), in: Capsule())
                 }
             }
             .padding(20)
         }
-        .frame(height: 194)
+        .frame(height: 196)
         .onAppear {
             withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
                 logoPulse = true
             }
-            withAnimation(.easeInOut(duration: 5.0).repeatForever(autoreverses: true)) {
+            withAnimation(.easeInOut(duration: 5.5).repeatForever(autoreverses: true)) {
                 tiltPhase = true
+            }
+            withAnimation(.easeInOut(duration: 4.5).repeatForever(autoreverses: false).delay(0.8)) {
+                shimmerOffset = 1.6
             }
         }
     }

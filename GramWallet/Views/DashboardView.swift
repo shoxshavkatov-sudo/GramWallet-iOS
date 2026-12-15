@@ -45,8 +45,6 @@ struct DashboardView: View {
     @State private var showSwap = false
     @State private var showSeed = false
     @State private var showSetPin = false
-    @State private var showChat = false
-    @State private var showProjectStatus = false
     @State private var selectedLegal: LegalSheetItem?
     @State private var showAddSeedBackup = false
     @State private var showImportWallet = false
@@ -63,6 +61,7 @@ struct DashboardView: View {
     @State private var sparkleTrigger = 0
     @State private var logoSpinAngle: Double = 0
     @State private var appeared = false
+    @State private var settingsAppeared = false
     @State private var livePulse = false
     @AppStorage("profileName") private var profileName = "Мой профиль"
     @State private var showEditProfileName = false
@@ -155,18 +154,6 @@ struct DashboardView: View {
             LockScreenView(lockManager: lockManager, isSettingNewPin: true) { pin in
                 lockManager.setPin(pin)
             }
-        }
-        .fullScreenCover(isPresented: $showChat) {
-            ChatView()
-        }
-        .sheet(isPresented: $showProjectStatus) {
-            ProjectStatusSheet()
-        }
-        .fullScreenCover(item: Binding(
-            get: { viewModel.pendingChatUsername.map { IdentifiableString(value: $0) } },
-            set: { if $0 == nil { viewModel.pendingChatUsername = nil } }
-        )) { item in
-            ChatView(initialPeerUsername: item.value)
         }
         .sheet(item: $selectedAsset) { asset in
             AssetDetailView(
@@ -280,7 +267,6 @@ struct DashboardView: View {
                             if hapticsEnabled {
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                             }
-                            showProjectStatus = true
                         } label: {
                             ZStack {
                                 Image("gllit_symbol")
@@ -295,30 +281,16 @@ struct DashboardView: View {
                         }
                         .buttonStyle(.plain)
 
-                        Button {
-                            showProjectStatus = true
-                        } label: {
-                            HStack(spacing: 5) {
-                                Text("GLLIT")
-                                    .font(.system(size: 22, weight: .heavy, design: .rounded))
-                                    .foregroundStyle(.primary)
-                                Text("Wallet")
-                                    .font(.system(size: 22, weight: .regular, design: .rounded))
-                                    .foregroundStyle(.secondary)
-                            }
+                        HStack(spacing: 5) {
+                            Text("GLLIT")
+                                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.primary)
+                            Text("Wallet")
+                                .font(.system(size: 22, weight: .regular, design: .rounded))
+                                .foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
 
                         Spacer()
-
-                        Button {
-                            showChat = true
-                        } label: {
-                            Image(systemName: "bubble.left.and.bubble.right.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.primary)
-                        }
-                        .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
 
                         Button {
                             withAnimation(.easeInOut(duration: 0.25)) {
@@ -329,15 +301,7 @@ struct DashboardView: View {
                             Image(systemName: appThemeRaw == AppTheme.dark.rawValue ? "sun.max.fill" : "moon.fill")
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(.primary)
-                        }
-                        .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
-
-                        Button {
-                            showProjectStatus = true
-                        } label: {
-                            Image(systemName: "info")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.primary)
+                                .contentTransition(.symbolEffect(.replace))
                         }
                         .buttonStyle(TrueGlassCircleButtonStyle(size: 40))
                     }
@@ -673,7 +637,7 @@ struct DashboardView: View {
         }
     }
 
-    // MARK: - Tab 2: Settings (iPhone Settings.app Light Theme)
+    // MARK: - Tab 2: Settings (Telegram & Liquid Glass Animated Theme)
     private var settingsTab: some View {
         NavigationStack {
             List {
@@ -683,38 +647,62 @@ struct DashboardView: View {
                             saveAvatarToDisk(img)
                         }
                     } label: {
-                        let chatUser = ChatService.cleanUsername(UserDefaults.standard.string(forKey: "chatUsername") ?? "")
                         HStack(spacing: 14) {
                             if let avatarImage {
                                 Image(uiImage: avatarImage)
                                     .resizable()
                                     .scaledToFill()
-                                    .frame(width: 56, height: 56)
+                                    .frame(width: 58, height: 58)
                                     .clipShape(Circle())
+                                    .liquidGlassAvatarRing(lineWidth: 3)
+                                    .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
                             } else {
                                 Circle()
-                                    .fill(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .frame(width: 56, height: 56)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                Color(red: 0.16, green: 0.67, blue: 0.93),
+                                                Color(red: 0.13, green: 0.35, blue: 0.85)
+                                            ],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                                    .frame(width: 58, height: 58)
                                     .overlay(
                                         Text(String(profileName.prefix(1)).uppercased())
                                             .font(.system(size: 22, weight: .bold, design: .rounded))
                                             .foregroundStyle(.white)
                                     )
+                                    .liquidGlassAvatarRing(lineWidth: 3)
+                                    .shadow(color: Color.blue.opacity(0.25), radius: 8, y: 4)
                             }
 
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(profileName)
                                     .font(.system(.headline, design: .rounded, weight: .bold))
                                     .foregroundStyle(.primary)
-                                Text(chatUser.isEmpty ? "Настроить @username" : "@\(chatUser)")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.blue)
+                                HStack(spacing: 6) {
+                                    Text(viewModel.friendlyAddress.isEmpty ? "Настроить профиль" : shortAddress(viewModel.friendlyAddress))
+                                        .font(.system(.caption, design: .monospaced, weight: .medium))
+                                        .foregroundStyle(Color(red: 0.16, green: 0.60, blue: 0.92))
+                                    Text("•")
+                                        .font(.caption2)
+                                        .foregroundStyle(.tertiary)
+                                    Text(viewModel.activeWalletName)
+                                        .font(.system(.caption, design: .rounded, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
                             }
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 5)
                     }
                 }
                 .listRowBackground(rowBg)
+                .opacity(settingsAppeared ? 1 : 0)
+                .offset(y: settingsAppeared ? 0 : 12)
+                .animation(.spring(response: 0.42, dampingFraction: 0.82), value: settingsAppeared)
 
                 Section {
                     NavigationLink {
@@ -759,6 +747,7 @@ struct DashboardView: View {
                                     .padding(.vertical, 3)
                                     .background(Color.green)
                                     .clipShape(Capsule())
+                                    .transition(.scale.combined(with: .opacity))
                             }
                         }
                     }
@@ -788,6 +777,9 @@ struct DashboardView: View {
                     }
                 }
                 .listRowBackground(rowBg)
+                .opacity(settingsAppeared ? 1 : 0)
+                .offset(y: settingsAppeared ? 0 : 14)
+                .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.05), value: settingsAppeared)
 
                 Section("Оформление и безопасность") {
                     Picker(selection: $cardDisplayCurrency) {
@@ -797,6 +789,7 @@ struct DashboardView: View {
                     } label: {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "creditcard.fill", color: .teal)
+                                .symbolEffect(.bounce, value: cardDisplayCurrency)
                             Text("Валюта на карте")
                         }
                     }
@@ -808,6 +801,7 @@ struct DashboardView: View {
                     } label: {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "circle.lefthalf.filled", color: .indigo)
+                                .symbolEffect(.bounce, value: appThemeRaw)
                             Text("Тема")
                         }
                     }
@@ -819,6 +813,7 @@ struct DashboardView: View {
                     } label: {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "app.badge.fill", color: .pink)
+                                .symbolEffect(.bounce, value: alternateAppIcon)
                             Text("Иконка приложения")
                         }
                     }
@@ -829,19 +824,25 @@ struct DashboardView: View {
                         }
                     }
 
-                    Toggle(isOn: $shakeToHideEnabled) {
+                    Toggle(isOn: $shakeToHideEnabled.animation(.spring(response: 0.3, dampingFraction: 0.78))) {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "iphone.radiowaves.left.and.right", color: .cyan)
+                                .symbolEffect(.bounce, value: shakeToHideEnabled)
                             Text("Встряхнуть для скрытия")
                         }
                     }
 
                     Toggle(isOn: Binding(
                         get: { lockManager.requireAuthForTransactions },
-                        set: { lockManager.setRequireAuthForTransactions($0) }
+                        set: { newVal in
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
+                                lockManager.setRequireAuthForTransactions(newVal)
+                            }
+                        }
                     )) {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "checkmark.shield.fill", color: .mint)
+                                .symbolEffect(.bounce, value: lockManager.requireAuthForTransactions)
                             Text("Face ID для транзакций")
                         }
                     }
@@ -849,15 +850,18 @@ struct DashboardView: View {
                     Toggle(isOn: Binding(
                         get: { lockManager.pinEnabled },
                         set: { newValue in
-                            if newValue {
-                                showSetPin = true
-                            } else {
-                                lockManager.disableLock()
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                if newValue {
+                                    showSetPin = true
+                                } else {
+                                    lockManager.disableLock()
+                                }
                             }
                         }
                     )) {
                         HStack(spacing: 12) {
                             iosIconBadge(icon: "lock.fill", color: .blue)
+                                .symbolEffect(.bounce, value: lockManager.pinEnabled)
                             Text("PIN-код (4 цифры)")
                         }
                     }
@@ -865,13 +869,19 @@ struct DashboardView: View {
                     if lockManager.pinEnabled {
                         Toggle(isOn: Binding(
                             get: { lockManager.faceIDEnabled },
-                            set: { lockManager.setFaceID($0) }
+                            set: { newVal in
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) {
+                                    lockManager.setFaceID(newVal)
+                                }
+                            }
                         )) {
                             HStack(spacing: 12) {
                                 iosIconBadge(icon: "faceid", color: .green)
+                                    .symbolEffect(.bounce, value: lockManager.faceIDEnabled)
                                 Text("Вход по Face ID")
                             }
                         }
+                        .transition(.move(edge: .top).combined(with: .opacity))
                     }
 
                     Button {
@@ -887,15 +897,20 @@ struct DashboardView: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
+                    .buttonStyle(TelegramRowPressStyle())
 
-                    Toggle(isOn: $hapticsEnabled) {
+                    Toggle(isOn: $hapticsEnabled.animation(.spring(response: 0.3, dampingFraction: 0.78))) {
                         HStack(spacing: 12) {
-                            iosIconBadge(icon: "iphone.radiowaves.left.and.right", color: .purple)
+                            iosIconBadge(icon: "hand.tap.fill", color: .purple)
+                                .symbolEffect(.bounce, value: hapticsEnabled)
                             Text("Тактильный отклик")
                         }
                     }
                 }
                 .listRowBackground(rowBg)
+                .opacity(settingsAppeared ? 1 : 0)
+                .offset(y: settingsAppeared ? 0 : 16)
+                .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.10), value: settingsAppeared)
 
                 Section("Правовая информация") {
                     Button {
@@ -916,6 +931,7 @@ struct DashboardView: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
+                    .buttonStyle(TelegramRowPressStyle())
 
                     Button {
                         selectedLegal = LegalSheetItem(
@@ -935,6 +951,7 @@ struct DashboardView: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
+                    .buttonStyle(TelegramRowPressStyle())
 
                     Button {
                         selectedLegal = LegalSheetItem(
@@ -954,8 +971,12 @@ struct DashboardView: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
+                    .buttonStyle(TelegramRowPressStyle())
                 }
                 .listRowBackground(rowBg)
+                .opacity(settingsAppeared ? 1 : 0)
+                .offset(y: settingsAppeared ? 0 : 18)
+                .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.15), value: settingsAppeared)
 
                 Section {
                     Button(role: .destructive) {
@@ -966,15 +987,28 @@ struct DashboardView: View {
                             Text("Выйти из всех кошельков")
                         }
                     }
+                    .buttonStyle(TelegramRowPressStyle())
                 }
+                .listRowBackground(rowBg)
+                .opacity(settingsAppeared ? 1 : 0)
+                .offset(y: settingsAppeared ? 0 : 20)
+                .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.20), value: settingsAppeared)
             }
             .listStyle(.insetGrouped)
-            .listSectionSpacing(10)
+            .listSectionSpacing(12)
             .scrollContentBackground(.hidden)
             .contentMargins(.bottom, 104, for: .scrollContent)
             .background(screenBg.ignoresSafeArea())
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.large)
+            .onAppear {
+                settingsAppeared = false
+                DispatchQueue.main.async {
+                    withAnimation {
+                        settingsAppeared = true
+                    }
+                }
+            }
         }
     }
 
@@ -1279,9 +1313,20 @@ struct DashboardView: View {
 
     private func iosIconBadge(icon: String, color: Color) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(color)
-                .frame(width: 29, height: 29)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [color.opacity(0.88), color],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: 30, height: 30)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.6)
+                )
+                .shadow(color: color.opacity(0.28), radius: 4, y: 2)
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
@@ -1668,11 +1713,6 @@ private struct WalletsManagementView: View {
     }
 }
 
-private struct IdentifiableString: Identifiable {
-    let value: String
-    var id: String { value }
-}
-
 private struct TelegramRowPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -1825,115 +1865,6 @@ private struct AddressBookSettingsView: View {
                 store.add(name: newName, address: newAddress)
             }
             Button("Отмена", role: .cancel) {}
-        }
-    }
-}
-
-struct ProjectStatusSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var sparkleTrigger = 0
-
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                (colorScheme == .dark ? Color.black : Color(.systemGroupedBackground))
-                    .ignoresSafeArea()
-
-                VStack(spacing: 22) {
-                    Spacer()
-
-                    ZStack {
-                        RadialGradient(
-                            colors: [
-                                Color.blue.opacity(colorScheme == .dark ? 0.30 : 0.18),
-                                Color.cyan.opacity(colorScheme == .dark ? 0.14 : 0.08),
-                                .clear
-                            ],
-                            center: .center,
-                            startRadius: 10,
-                            endRadius: 130
-                        )
-                        .frame(width: 220, height: 220)
-
-                        Image("gllit_symbol")
-                            .resizable()
-                            .renderingMode(.template)
-                            .scaledToFit()
-                            .foregroundStyle(.primary)
-                            .frame(width: 78, height: 78)
-                            .padding(28)
-                            .liquidGlassAvatarRing(lineWidth: 6)
-
-                        SparkleBurstView(trigger: sparkleTrigger)
-                    }
-                    .onTapGesture {
-                        sparkleTrigger += 1
-                    }
-
-                    VStack(spacing: 8) {
-                        Text("GLLIT Wallet")
-                            .font(.system(size: 28, weight: .heavy, design: .rounded))
-
-                        HStack(spacing: 6) {
-                            Image(systemName: "lock.fill")
-                                .font(.caption.weight(.bold))
-                            Text("Проект закрыт")
-                                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                        }
-                        .foregroundStyle(.red)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(
-                            Capsule()
-                                .fill(Color.red.opacity(colorScheme == .dark ? 0.18 : 0.10))
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(Color.red.opacity(0.35), lineWidth: 0.8)
-                        )
-                    }
-
-                    VStack(spacing: 8) {
-                        Text("Финальная версия приложения")
-                            .font(.system(.headline, design: .rounded))
-                        Text("Кошелёк TON, переводы, чат и все функции работают автономно на вашем устройстве. Дальнейшая разработка проекта остановлена.")
-                            .font(.system(.subheadline, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(18)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.7), lineWidth: 0.8)
-                    )
-                    .padding(.horizontal, 20)
-
-                    Spacer()
-
-                    Button {
-                        dismiss()
-                    } label: {
-                        Text("Закрыть")
-                            .font(.system(.body, design: .rounded, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                    }
-                    .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 16)
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Готово") { dismiss() }
-                }
-            }
-            .onAppear {
-                sparkleTrigger += 1
-            }
         }
     }
 }
