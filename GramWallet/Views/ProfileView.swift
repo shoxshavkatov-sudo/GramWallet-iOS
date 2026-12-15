@@ -14,29 +14,25 @@ struct ProfileView: View {
     @State private var showEditName = false
     @State private var draftName = ""
     @State private var copiedAddress = false
-    @State private var appeared = false
 
     private var screenBg: Color {
         colorScheme == .dark ? .black : Color(.systemGroupedBackground)
+    }
+
+    private var shortAddress: String {
+        let addr = viewModel.friendlyAddress
+        guard addr.count > 12 else { return addr }
+        return "\(addr.prefix(6))...\(addr.suffix(6))"
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
                 coverHeader
-                    .opacity(appeared ? 1 : 0)
-                    .scaleEffect(appeared ? 1 : 0.92)
-                    .animation(.spring(response: 0.42, dampingFraction: 0.78), value: appeared)
-
                 nameSection
-                    .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 12)
-                    .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.06), value: appeared)
-
-                settingsCard
-                    .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 14)
-                    .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.12), value: appeared)
+                statsGlassCard
+                addressGlassCard
+                infoGlassCard
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -45,11 +41,6 @@ struct ProfileView: View {
         .background(screenBg.ignoresSafeArea())
         .navigationTitle("Профиль")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            withAnimation {
-                appeared = true
-            }
-        }
         .onChange(of: selectedPhotoItem) { _, newItem in
             guard let newItem else { return }
             Task {
@@ -80,22 +71,22 @@ struct ProfileView: View {
         ZStack {
             RadialGradient(
                 colors: [
-                    Color.blue.opacity(colorScheme == .dark ? 0.28 : 0.16),
-                    Color.cyan.opacity(colorScheme == .dark ? 0.12 : 0.06),
+                    Color.blue.opacity(colorScheme == .dark ? 0.24 : 0.14),
+                    Color.indigo.opacity(colorScheme == .dark ? 0.12 : 0.06),
                     Color.clear
                 ],
                 center: .center,
                 startRadius: 12,
-                endRadius: 150
+                endRadius: 140
             )
-            .frame(height: 150)
+            .frame(height: 140)
 
             PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                 avatarView
             }
             .buttonStyle(.plain)
         }
-        .padding(.top, 6)
+        .padding(.top, 4)
     }
 
     private var avatarView: some View {
@@ -107,12 +98,12 @@ struct ProfileView: View {
                     .frame(width: 104, height: 104)
                     .clipShape(Circle())
                     .liquidGlassAvatarRing(lineWidth: 5)
-                    .shadow(color: .black.opacity(0.20), radius: 18, y: 8)
+                    .shadow(color: .black.opacity(0.22), radius: 16, y: 8)
             } else {
                 Circle()
                     .fill(
                         LinearGradient(
-                            colors: [Color(red: 0.20, green: 0.56, blue: 1.0), Color(red: 0.34, green: 0.32, blue: 0.96)],
+                            colors: [Color(red: 0.14, green: 0.15, blue: 0.19), Color.black],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -120,11 +111,11 @@ struct ProfileView: View {
                     .frame(width: 104, height: 104)
                     .overlay(
                         Text(String(profileName.prefix(1)).uppercased())
-                            .font(.system(size: 42, weight: .bold, design: .rounded))
+                            .font(.system(size: 40, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
                     )
                     .liquidGlassAvatarRing(lineWidth: 5)
-                    .shadow(color: Color.blue.opacity(0.28), radius: 18, y: 8)
+                    .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
             }
 
             cameraBadge
@@ -159,7 +150,7 @@ struct ProfileView: View {
     }
 
     private var nameSection: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             Button {
                 draftName = profileName
                 showEditName = true
@@ -175,49 +166,115 @@ struct ProfileView: View {
             }
             .buttonStyle(.plain)
 
-            if !viewModel.friendlyAddress.isEmpty {
-                let addr = viewModel.friendlyAddress
-                let shortAddr = addr.count > 10 ? "\(addr.prefix(6))...\(addr.suffix(6))" : addr
-                Button {
-                    UIPasteboard.general.string = addr
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) {
-                        copiedAddress = true
-                    }
-                    if hapticsEnabled {
-                        UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                        withAnimation(.easeOut(duration: 0.2)) {
-                            copiedAddress = false
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: copiedAddress ? "checkmark" : "doc.on.doc")
-                            .font(.caption2.weight(.semibold))
-                        Text(copiedAddress ? "Скопировано!" : shortAddr)
-                            .font(.system(.caption, design: .monospaced, weight: .medium))
-                    }
-                    .foregroundStyle(copiedAddress ? .green : .secondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(
-                        Capsule().fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05))
-                    )
-                }
-                .buttonStyle(.plain)
-            }
+            Text("\(viewModel.activeWalletName) · \(viewModel.walletVersion.shortBadge)")
+                .font(.system(.subheadline, design: .rounded, weight: .medium))
+                .foregroundStyle(.secondary)
         }
     }
 
-    private var settingsCard: some View {
+    private var statsGlassCard: some View {
+        HStack(spacing: 0) {
+            statCell(
+                title: "Баланс",
+                value: String(format: "$%.2f", viewModel.overview?.totalUSDValue ?? 0)
+            )
+            Divider().frame(height: 32)
+            statCell(
+                title: "TON",
+                value: String(format: "%.2f", viewModel.overview?.tonBalance ?? 0)
+            )
+            Divider().frame(height: 32)
+            statCell(
+                title: "NFT",
+                value: "\(viewModel.nfts.count)"
+            )
+        }
+        .padding(.vertical, 14)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.68), lineWidth: 0.7)
+        )
+    }
+
+    private func statCell(title: String, value: String) -> some View {
+        VStack(spacing: 3) {
+            Text(value)
+                .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                .foregroundStyle(.primary)
+            Text(title)
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var addressGlassCard: some View {
+        if !viewModel.friendlyAddress.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("АДРЕС КОШЕЛЬКА TON")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                        Text(shortAddress)
+                            .font(.system(.subheadline, design: .monospaced, weight: .semibold))
+                            .foregroundStyle(.primary)
+                    }
+                    Spacer()
+                }
+
+                HStack(spacing: 10) {
+                    Button {
+                        UIPasteboard.general.string = viewModel.friendlyAddress
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
+                            copiedAddress = true
+                        }
+                        if hapticsEnabled {
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                copiedAddress = false
+                            }
+                        }
+                    } label: {
+                        Label(copiedAddress ? "Скопировано!" : "Копировать", systemImage: copiedAddress ? "checkmark" : "doc.on.doc")
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(copiedAddress ? .green : .primary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                    }
+                    .buttonStyle(TrueGlassCapsuleButtonStyle(tint: copiedAddress ? .green : .clear))
+
+                    ShareLink(item: viewModel.friendlyAddress) {
+                        Label("Поделиться", systemImage: "square.and.arrow.up")
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(.blue)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                    }
+                    .buttonStyle(TrueGlassCapsuleButtonStyle(tint: .blue))
+                }
+            }
+            .padding(16)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.68), lineWidth: 0.7)
+            )
+        }
+    }
+
+    private var infoGlassCard: some View {
         VStack(spacing: 0) {
             Button {
                 draftName = profileName
                 showEditName = true
             } label: {
                 HStack {
-                    Label("Имя", systemImage: "person.fill")
+                    Label("Изменить имя", systemImage: "person.fill")
                         .foregroundStyle(.primary)
                     Spacer()
                     Text(profileName)
@@ -233,18 +290,19 @@ struct ProfileView: View {
             Divider().padding(.leading, 48)
 
             HStack {
-                Label("Кошелёк", systemImage: "wallet.pass.fill")
+                Label("Кошельков", systemImage: "wallet.pass.fill")
                     .foregroundStyle(.primary)
                 Spacer()
-                Text(viewModel.activeWalletName)
+                Text("\(viewModel.wallets.count)")
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
             .padding(16)
         }
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
+                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.68), lineWidth: 0.7)
         )
     }
 }

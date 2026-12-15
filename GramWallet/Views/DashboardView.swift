@@ -61,7 +61,6 @@ struct DashboardView: View {
     @State private var sparkleTrigger = 0
     @State private var logoSpinAngle: Double = 0
     @State private var appeared = false
-    @State private var settingsAppeared = false
     @State private var livePulse = false
     @AppStorage("profileName") private var profileName = "Мой профиль"
     @State private var showEditProfileName = false
@@ -459,21 +458,50 @@ struct DashboardView: View {
                     .offset(y: appeared ? 0 : 22)
                     .opacity(appeared ? 1 : 0)
 
-                    // NFT & .ton Domains Collection (only shown when present or loading)
-                    if !viewModel.nfts.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("Коллекция NFT")
-                                    .font(.system(.footnote, design: .rounded, weight: .semibold))
-                                    .foregroundStyle(.secondary)
-                                    .textCase(.uppercase)
-                                Spacer()
-                                Text("\(viewModel.nfts.count)")
-                                    .font(.caption.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.horizontal, 4)
+                    // NFT & .ton Domains Collection (always visible)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Коллекция NFT")
+                                .font(.system(.footnote, design: .rounded, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .textCase(.uppercase)
+                            Spacer()
+                            Text("\(viewModel.nfts.count)")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 4)
 
+                        if viewModel.nfts.isEmpty {
+                            HStack(spacing: 14) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(Color.blue.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                                        .frame(width: 48, height: 48)
+                                    Image(systemName: "sparkles.rectangle.stack.fill")
+                                        .font(.system(size: 20, weight: .semibold))
+                                        .foregroundStyle(.blue)
+                                }
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Нет NFT и .ton доменов")
+                                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                        .foregroundStyle(.primary)
+                                    Text("Юзернеймы Fragment, подарки и коллекции TON появятся здесь")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+
+                                Spacer(minLength: 0)
+                            }
+                            .padding(14)
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65), lineWidth: 0.7)
+                            )
+                        } else {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {
                                     ForEach(viewModel.nfts) { nft in
@@ -700,9 +728,6 @@ struct DashboardView: View {
                     }
                 }
                 .listRowBackground(rowBg)
-                .opacity(settingsAppeared ? 1 : 0)
-                .offset(y: settingsAppeared ? 0 : 12)
-                .animation(.spring(response: 0.42, dampingFraction: 0.82), value: settingsAppeared)
 
                 Section {
                     NavigationLink {
@@ -777,9 +802,6 @@ struct DashboardView: View {
                     }
                 }
                 .listRowBackground(rowBg)
-                .opacity(settingsAppeared ? 1 : 0)
-                .offset(y: settingsAppeared ? 0 : 14)
-                .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.05), value: settingsAppeared)
 
                 Section("Оформление и безопасность") {
                     Picker(selection: $cardDisplayCurrency) {
@@ -908,9 +930,6 @@ struct DashboardView: View {
                     }
                 }
                 .listRowBackground(rowBg)
-                .opacity(settingsAppeared ? 1 : 0)
-                .offset(y: settingsAppeared ? 0 : 16)
-                .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.10), value: settingsAppeared)
 
                 Section("Правовая информация") {
                     Button {
@@ -974,9 +993,6 @@ struct DashboardView: View {
                     .buttonStyle(TelegramRowPressStyle())
                 }
                 .listRowBackground(rowBg)
-                .opacity(settingsAppeared ? 1 : 0)
-                .offset(y: settingsAppeared ? 0 : 18)
-                .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.15), value: settingsAppeared)
 
                 Section {
                     Button(role: .destructive) {
@@ -987,12 +1003,8 @@ struct DashboardView: View {
                             Text("Выйти из всех кошельков")
                         }
                     }
-                    .buttonStyle(TelegramRowPressStyle())
                 }
                 .listRowBackground(rowBg)
-                .opacity(settingsAppeared ? 1 : 0)
-                .offset(y: settingsAppeared ? 0 : 20)
-                .animation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.20), value: settingsAppeared)
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(12)
@@ -1001,14 +1013,6 @@ struct DashboardView: View {
             .background(screenBg.ignoresSafeArea())
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.large)
-            .onAppear {
-                settingsAppeared = false
-                DispatchQueue.main.async {
-                    withAnimation {
-                        settingsAppeared = true
-                    }
-                }
-            }
         }
     }
 
